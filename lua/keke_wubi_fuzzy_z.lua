@@ -1,21 +1,4 @@
--- keke_wubi_fuzzy_z.lua  （v2：紧凑二进制索引版）
---
--- 功能不变：打开"万能Z"后，编码里打 z 可代任意字母，从这里把匹配到的单字吐出来。
---
--- 为什么重写：
---   旧版把三本词典的 10 万个单字全部塞进 Lua 表（dict_map[code] = {字, tier, 字, tier...}），
---   实测常驻 17.7MB —— 其中 6.6 万个"编码键"每个都要一个 Lua table 对象，
---   光这部分就占大头；而且 static_global_dict 是模块级变量，关掉万能Z 也永不释放，
---   所以内存"只涨不落"，Windows 上撞到 40MB+ 就开始卡。
---
--- 现在的做法：
---   把 (编码, 词, tier) 预打包成一个二进制索引文件 keke_fuzzy_z_<ver>.idx，
---   运行时只读成【一个大字符串】（1.4MB），靠二分查找定位，零 Lua 对象开销。
---   10 万条 → 1.4MB，省掉 16MB。
---
---   idx 缺失或与词典不匹配（用户改过词典）时，自动退回旧的全表扫描方式，
---   功能不受影响，只是内存回到老样子。
-
+-- keke_wubi_fuzzy_z.lua
 local str_sub   = string.sub
 local str_find  = string.find
 local str_match = string.match
