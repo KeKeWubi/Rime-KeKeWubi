@@ -7,6 +7,10 @@ local CHUNK = 8192         -- 加载时每多少行合并一次，控制内存�
 
 local dict = nil           -- { blob = 小写串, raw = 原词串, buckets = { [字母] = {偏移...} } }
 
+-- 按最近一次 input 缓存只读结果，避免同一次组字内重复扫词表
+local cache_input = nil
+local cache_result = nil
+
 local str_find = string.find
 local str_sub  = string.sub
 
@@ -73,8 +77,7 @@ local function read_dict(d, path)
   d.raw = table.concat(raw_chunks)
   d.blob = table.concat(low_chunks)
   d.buckets = buckets
-  -- 分块拼接期间会产生几百 KB 临时串，这里收一次，让 Lua 把空闲页还给系统，
-  -- 否则进程 RSS 会一直停在峰值上（用户看到的"进过英文模式就降不回去"）
+  -- 收一次 GC，让 Lua 把空闲页还给系统
   collectgarbage("collect")
   return true
 end
@@ -93,15 +96,15 @@ function M.load()
   return d
 end
 
--- 处理器/翻译器共用同一个上限，保证"候选窗里有几个"和"能翻几页"完全一致
+-- 处理器/翻译器共用同一上限
 M.CAP = CAP
 
 -- 释放词典（退出英文提示模式时调用；下次 words() 会自动重新加载）
 function M.unload()
   if dict == nil then return end
   dict = nil
-  -- 一轮完整回收即可释放 blob / raw / buckets 三份大字符串。
-  -- 不做双轮：第二轮收益极小，只会平白增加退出瞬间的停顿。
+  cache_input, cache_result = nil, nil   -- 词典都释放了，缓存不能留
+
   collectgarbage("collect")
 end
 
@@ -109,6 +112,7 @@ end
 function M.words(input)
   if type(input) ~= "string" or input == "" then return {} end
   if not input:match("^[%a'%-]+$") then return {} end
+  if input == cache_input and cache_result then return cache_result end
 
   local d = M.load()
   local blob, raw = d.blob, d.raw
@@ -151,9 +155,16 @@ function M.words(input)
     return n < CAP
   end
 
-  for _, w in ipairs(same) do if not push(w) then return res end end
-  for _, w in ipairs(ci)   do if not push(w) then return res end end
-  for _, w in ipairs(pre)  do if not push(w) then return res end end
+  local capped = false
+  for _, w in ipairs(same) do if not push(w) then capped = true; break end end
+  if not capped then
+    for _, w in ipairs(ci) do if not push(w) then capped = true; break end end
+  end
+  if not capped then
+    for _, w in ipairs(pre) do if not push(w) then break end end
+  end
+
+  cache_input, cache_result = input, res
   return res
 end
 

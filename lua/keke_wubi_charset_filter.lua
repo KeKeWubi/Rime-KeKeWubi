@@ -12,7 +12,7 @@ local utf8_codes    = utf8.codes or function(s)
   end
 end
 
--- 《通用规范汉字表》8105 字 (内嵌, 无需外部文件)
+-- 《通用规范汉字表》8105 字（内嵌，无需外部文件）
 local RAW_8105 = [[
 一乙二十丁厂七卜八人入儿匕几九刁了刀力乃又三干于亏工土士才下寸大丈与万上小口山巾千乞川亿个夕久么勺凡
 丸及广亡门丫义之尸己已巳弓子卫也女刃飞习叉马乡丰王开井天夫元无云专丐扎艺木五支厅不犬太区历歹友尤匹车
@@ -197,17 +197,41 @@ local function is_common(cp)
 end
 
 local function keke_wubi_charset_filter(input, env)
-  local is_extended = env.engine.context:get_option("extended_charset")
+  local ctx = env.engine.context
+  -- 英文提示模式直接放行（候选均为 ASCII）
+  local ok_hint, en_hint = pcall(function() return ctx:get_option("keke_en_hint") end)
+  if ok_hint and en_hint then
+    for entry in input:iter() do yield(entry) end
+    return
+  end
+  local is_extended = ctx:get_option("extended_charset")
+  -- ` 键一次性引导：本次组字临时放行生僻字，上屏后清零
+  local rare_once = ctx:get_option("keke_rare_once")
   for entry in input:iter() do
-    if is_extended then
-      yield(entry)                    -- 支持生僻字: 全部放行
+    if is_extended or rare_once then
+      -- 给不在 8105 内的生僻单字打上 〔生僻〕 标记（追加，不覆盖已有 comment）
+      local text = entry.text
+      local n = type(text) == "string" and utf8_len(text) or nil
+      if n == 1 then                    -- utf8.len 遇到损坏 UTF-8 返回 nil，不能直接比较
+        local okc, cp = pcall(utf8_codepoint, text)  -- 损坏 UTF-8 时 codepoint 会抛错
+        if okc and cp and not is_common(cp) then
+          pcall(function()
+            local old = entry.comment or ""
+            if not old:find("生僻", 1, true) then
+              entry.comment = old == "" and "〔生僻〕" or (old .. " 〔生僻〕")
+            end
+          end)
+        end
+      end
+      yield(entry)                    -- 支持生僻字 / ` 引导：全部放行
     else
       local text = entry.text
-      if utf8_len(text) > 1 then
+      local n = utf8_len(text)        -- 损坏 UTF-8 时返回 nil，必须判空后再比较
+      if n and n > 1 then
         yield(entry)                  -- 多字词: 放行
       else
-        local cp = utf8_codepoint(text)
-        if cp and is_common(cp) then
+        local okc, cp = pcall(utf8_codepoint, text)  -- 损坏 UTF-8 时 codepoint 会抛错
+        if okc and cp and is_common(cp) then
           yield(entry)
         end
       end

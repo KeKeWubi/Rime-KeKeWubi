@@ -3,6 +3,14 @@ local str_find = string.find
 
 local function filter(input, env)
     local ctx = env.engine.context
+    -- 英文提示模式直接放行
+    local ok_hint, en_hint = pcall(function() return ctx:get_option("keke_en_hint") end)
+    if ok_hint and en_hint then
+        for cand in input:iter() do
+            yield(cand)
+        end
+        return
+    end
     local input_str = ctx.input
     if str_find(input_str, "z") then
         for cand in input:iter() do

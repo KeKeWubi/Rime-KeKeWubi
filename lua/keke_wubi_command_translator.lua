@@ -1,5 +1,15 @@
--- 可可五笔 命令翻译器
-local function translator(input, seg)
+-- 可可五笔 命令翻译器（help/conf/date/time/week/rmb 等）
+-- 两种英文直通态下不响应命令，输入只当普通英文
+local EN_MODE_OPTS = { "keke_semi_en", "keke_en_hint" }
+
+local function translator(input, seg, env)
+  if env and env.engine then
+    local ctx = env.engine.context
+    for _, opt in ipairs(EN_MODE_OPTS) do
+      local ok, on = pcall(function() return ctx:get_option(opt) end)
+      if ok and on then return end
+    end
+  end
 
     local function num_to_rmb(num_str)
         local digit = {'零','壹','贰','叁','肆','伍','陆','柒','捌','玖'}
@@ -11,7 +21,11 @@ local function translator(input, seg)
         if dot then
             integer_part = num_str:sub(1, dot-1)
             decimal_part = num_str:sub(dot+1):sub(1,2)
-            if #decimal_part == 1 then
+            -- 空的小数部分补成 "00"，与整数元走同一条路径
+            decimal_part = decimal_part:gsub("[^0-9]", "")
+            if #decimal_part == 0 then
+                decimal_part = "00"
+            elseif #decimal_part == 1 then
                 decimal_part = decimal_part .. "0"
             end
         else

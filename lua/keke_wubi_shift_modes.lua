@@ -20,7 +20,7 @@ local is_escape    = function(c) return c == XK_Escape or c == 0x1b end
 local is_return    = function(c) return c == XK_Return or c == 0x0d end
 local is_backspace = function(c) return c == XK_BackSpace or c == 0x08 end
 
-local OPT_LETTER = "keke_letter_mode"   -- 单字母上屏模式标记
+local OPT_LETTER = "keke_letter_mode"   -- 英文直通模式标记
 local OPT_ENHINT = "keke_en_hint"       -- 英文提示模式标记
 
 local DEFAULT_PAGE_SIZE = 6             -- 读不到 menu/page_size 时的兜底
@@ -29,7 +29,6 @@ local page_size_cache = nil
 local dict = nil
 local inited = false                    -- 本次进程是否已做过启动清理
 
--- ---------- 共享词典模块 ----------
 local function load_dict_module()
   local cached = rawget(_G, "keke_en_dict_module")
   if type(cached) == "table" then return cached end
@@ -60,7 +59,7 @@ local function get_dict()
   return dict
 end
 
--- 查候选（失败时返回空表，绝不让异常外泄）
+-- 查候选（失败返回空表）
 local function words_of(input)
   local d = get_dict()
   if not d then return {} end
@@ -69,7 +68,7 @@ local function words_of(input)
   return {}
 end
 
--- 候选总条数（与翻译器实际输出的条数一致，决定能翻几页）
+-- 候选总条数（决定能翻几页）
 local function total_of(input)
   local n = #words_of(input)
   local d = get_dict()
@@ -78,7 +77,6 @@ local function total_of(input)
   return n
 end
 
--- ---------- 小工具 ----------
 local function dbg(msg)
   if not DEBUG then return end
   if type(log) == "table" and type(log.info) == "function" then
@@ -86,21 +84,19 @@ local function dbg(msg)
   end
 end
 
--- 单词续打字符：字母、撇号、连字符（支持 don't / e-mail）
+-- 单词续打字符：字母、撇号、连字符
 local function is_word_char(ch)
   return ch:match("^[%a'%-]") ~= nil
 end
 
--- 带变化检测的选项设置（修复"每打一个字母抖一下"）：
---   librime 的 set_option 每次调用都会触发通知（哪怕值没变），小狼毫默认会
---   据此刷新提示气泡。此辅助函数只在值真正变化时才调用 set_option。
+-- 只在值真正变化时才 set_option（避免每次按键抖状态栏）
 local function set_opt(ctx, name, value)
   local ok, cur = pcall(function() return ctx:get_option(name) end)
   if ok and cur == value then return end
   pcall(function() ctx:set_option(name, value) end)
 end
 
--- 读当前组字串（引擎真源，比自己在 Lua 里记账可靠）
+-- 读当前组字串
 local function get_input(ctx)
   local s = ""
   pcall(function() s = ctx.input end)
@@ -108,7 +104,7 @@ local function get_input(ctx)
   return s
 end
 
--- 加一个字符到组字（走引擎正规接口 push_input，选项与分段状态才正确）
+-- 加一个字符到组字
 local function push_char(ctx, ch)
   local ok = pcall(function() ctx:push_input(ch) end)
   if not ok then
@@ -136,7 +132,6 @@ local function commit_text(env, text)
   return ok
 end
 
--- ---------- 页码（仅供空格/数字选词判断，翻页本身由引擎完成） ----------
 local function set_page(env, page)
   if type(page) ~= "number" or page < 0 then page = 0 end
   env.page = page
@@ -148,7 +143,7 @@ local function get_page(env)
   return p
 end
 
--- 候选窗每页几个（读 schema 的 menu/page_size，读不到用 6）
+-- 候选窗每页几个（读 menu/page_size）
 local function page_size(env)
   if not page_size_cache then
     local n = DEFAULT_PAGE_SIZE
@@ -165,12 +160,7 @@ local function page_size(env)
   return page_size_cache
 end
 
--- 把候选窗挪到第 page 页。
--- ascii 模式下输入被打上 raw 标签，Selector 见到 raw 一律不处理翻页键
--- （注入 Page_Down 会被引擎原样退回），所以翻页只能自己来。
--- 实测 librime-lua 可以写 Segment.selected_index，而 Menu 的 page_no 就是
--- selected_index / page_size —— 改它等于让引擎自己翻到那一页，
--- 于是 page_no / is_last_page 都是真实值，候选窗左右箭头该亮就亮。
+-- 把候选窗挪到第 page 页
 local function goto_page(env, page)
   set_page(env, page)
   local ctx = env.engine.context
@@ -182,8 +172,7 @@ local function goto_page(env, page)
   dbg("翻页 -> 第 " .. (page + 1) .. " 页")
 end
 
--- 退出英文提示模式时释放词典：v2 紧凑词典常驻约 1.5MB，
--- 不 unload 的话进程内存会一直停在英文模式的峰值上。
+-- 退出英文提示模式时释放词典
 local function release_en_memory()
   local d = get_dict()
   if d and type(d.unload) == "function" then
@@ -199,6 +188,7 @@ local function exit_all(ctx, env)
   pcall(function() was_hint = ctx:get_option(OPT_ENHINT) end)
   set_opt(ctx, OPT_ENHINT, false)
   set_opt(ctx, OPT_LETTER, false)
+  set_opt(ctx, "keke_semi_en", false)   -- 分号临时英文态一并清，避免状态残留
   set_opt(ctx, "ascii_mode", false)
   clear_composition(ctx)
   set_page(env, 0)
@@ -219,11 +209,12 @@ local function commit_and_reset(ctx, env, text)
   set_page(env, 0)
 end
 
--- 启动清理：switches 里已经不再声明这两个选项，引擎不会自动 reset，
--- 这里补一次（只在整个进程第一次按键时判断，且仅当真有残留才写选项，不抖动）
+-- 启动清理：仅在进程第一次按键时归零残留的英文模式状态
 local function startup_reset(ctx, env)
   if inited then return end
   inited = true
+  -- 分号临时英文态是合法的，不清
+  if ctx:get_option("keke_semi_en") then return end
   if ctx:get_option(OPT_ENHINT) or ctx:get_option(OPT_LETTER) then
     local was_hint = ctx:get_option(OPT_ENHINT)
     set_opt(ctx, OPT_ENHINT, false)
@@ -236,7 +227,6 @@ local function startup_reset(ctx, env)
   end
 end
 
--- ---------- 主逻辑 ----------
 local function processor_impl(key, env)
   local ctx = env.engine.context
   local code = key.keycode
@@ -246,15 +236,11 @@ local function processor_impl(key, env)
     return kNoop
   end
 
-  -- Ctrl/Alt/Super 组合键：不参与任何模式逻辑
-  -- Ctrl+A 全选、Ctrl+C 复制这类必须原样交给应用。ascii 模式下引擎链上
-  -- 会把它当普通字符塞进编码串（实测 preedit 变成 "hea"），所以这里不能
-  -- 只 return kNoop，要 kRejected 直接中断处理链。
+  -- Ctrl/Alt/Super 组合键：Ctrl+字母原样交应用（全选/复制等），用 kRejected 中断链
   local combo = false
   pcall(function() combo = key.ctrl() or key.alt() or key.super() end)
   if not combo then
-    -- 兜底：少数版本 key:ctrl() 取不到，直接看 modifier 位
-    --   Control = 1<<2，Alt = 1<<3
+    -- 兜底：key:ctrl() 取不到时直接看 modifier 位
     local m = 0
     pcall(function() m = key.modifier or 0 end)
     if type(m) == "number" then
@@ -264,9 +250,7 @@ local function processor_impl(key, env)
   end
   if combo then
     env.armed = nil
-    -- 只有 Ctrl+字母 直接放行（全选/复制/粘贴/撤销这类）；
-    -- Ctrl+grave、Ctrl+period、Ctrl+0 这些输入法自身的热键保持原样，
-    -- 数字类组合键也不拦，继续往后交给引擎处理
+    -- 只拦 Ctrl+字母（全选/复制等）；输入法自身热键保持原样
     local is_alpha = (code >= 0x41 and code <= 0x5a)
       or (code >= 0x61 and code <= 0x7a)
     if is_alpha then return kRejected end
@@ -307,7 +291,7 @@ local function processor_impl(key, env)
       set_opt(ctx, OPT_ENHINT, false)
       set_opt(ctx, OPT_LETTER, true)
       set_opt(ctx, "ascii_mode", true)
-      dbg("左Shift单击 -> 单字母上屏模式=开（托盘英）")
+      dbg("左Shift单击 -> 英文直通模式=开（托盘英）")
     end
     return kAccepted
   end
@@ -321,7 +305,7 @@ local function processor_impl(key, env)
     if ctx:get_option(OPT_LETTER) and not ctx:get_option("ascii_mode") then
       set_opt(ctx, OPT_LETTER, false)
     end
-    return kNoop    -- 全部放行：字母直通交给系统原生机制（=单字母上屏模式）
+    return kNoop    -- 全部放行：字母直通交给系统原生机制（=英文直通模式）
   end
 
   -- ===== 英文提示模式 =====
@@ -385,8 +369,10 @@ local function processor_impl(key, env)
     local page = get_page(env)
     if (page + 1) * size < total_of(input) then
       goto_page(env, page + 1)
+    else
+      set_page(env, 0)                           -- 末页再翻：回第一页，与数字键越界行为统一
     end
-    return kAccepted                             -- 已是最后一页：吞掉，不污染输入
+    return kAccepted                             -- 吞掉，不污染输入
   end
 
   if code >= 0x31 and code <= 0x39 then          -- 数字 1-9：选当前页第 n 个候选
@@ -396,16 +382,17 @@ local function processor_impl(key, env)
     local word = list[idx]
     if word then
       commit_and_reset(ctx, env, word)           -- 词典与候选窗同源，必然一致
-    else
-      set_page(env, 0)
+      return kAccepted
     end
-    return kAccepted                             -- 无论成功与否都吞掉，绝不再漏出去
+    -- 越界数字：回第一页并吞掉，避免污染编码区
+    set_page(env, 0)
+    return kAccepted
   end
 
   if code >= 0x21 and code <= 0x7e then          -- 可打印字符
     local ch = string.char(code)
     local word_char = is_word_char(ch)
-    -- 撇号/连字符只有在单词中才算单词字符（开头直接打视为标点）
+    -- 撇号/连字符在开头视为标点
     if word_char and (ch == "'" or ch == "-") and input == "" then
       word_char = false
     end

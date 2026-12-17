@@ -4,7 +4,7 @@
 local OPT_ENHINT = "keke_en_hint"
 local DEFAULT_CAP = 200      -- 与 keke_en_dict.CAP 保持一致
 
--- 载入共享词典模块（require 失败时按绝对路径 loadfile 兜底）
+-- 载入共享词典模块
 local function load_dict_module()
   local cached = rawget(_G, "keke_en_dict_module")
   if type(cached) == "table" then return cached end
@@ -32,7 +32,7 @@ end
 
 local dict = nil
 
--- 供处理器在"进入提示模式"时预热，避免第一次按键才读词典
+-- 进入提示模式时预热词典
 function _G.keke_en_preload()
   if not dict then dict = load_dict_module() end
   if dict then pcall(dict.load) end
@@ -45,6 +45,11 @@ local function translator(input, seg, env)
     return env.engine.context:get_option(OPT_ENHINT)
   end)
   if not ok or not on then return end
+  -- 分号临时英文态不扫词表（纯直通敲网址/邮箱/路径）
+  local ok_semi, semi = pcall(function()
+    return env.engine.context:get_option("keke_semi_en")
+  end)
+  if ok_semi and semi then return end
   if type(input) ~= "string" or not input:match("^[%a'%-]+$") then return end
 
   if not dict then dict = load_dict_module() end
@@ -62,8 +67,8 @@ local function translator(input, seg, env)
   local start_pos = seg._start or seg.start_pos or 0
   local end_pos = seg._end or seg.end_pos or (start_pos + #input)
 
-  -- 第 6 个参数 comment 不能省（librime-lua 会校验成 string），
-  -- 留空字符串：候选窗不再显示多余的"英文"标记
+  -- comment 留空，不显示多余标记
+
   for i = from, to do
     yield(Candidate("keke_en", start_pos, end_pos, words[i], ""))
   end

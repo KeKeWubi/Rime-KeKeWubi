@@ -13,12 +13,12 @@ local floor     = math.floor
 local table_insert = table.insert
 local table_sort   = table.sort
 
-local MAX_CODES   = 300    -- 单次最多展开多少个编码（沿用旧版上限）
-local MAX_MATCHES = 800    -- 单次最多产出多少个候选（旧版无上限，是卡顿主因之一）
+-- 单次最多展开的编码数 / 候选上限（可按机器性能调大调小）
+local MAX_CODES   = 800
+local MAX_MATCHES = 150
 
 local M = {}
 
--- ────────────────────────── 词典定位 ──────────────────────────
 
 local function user_dir()
   local ok, api = pcall(function() return rime_api end)
@@ -71,9 +71,8 @@ local function file_size(name)
   return nil
 end
 
--- ────────────────────────── 后端 A：二进制索引 ──────────────────────────
 
--- 按方案缓存：86/98/nc 三套方案共用同一个 lua 模块实例，必须分开存
+-- 按方案缓存索引，三套方案分开存
 local idx_cache = {}       -- [ver] = { s = entries 串, data = 数据串, n = 条数 } 或 false（表示不可用）
 
 -- 从 idx 里找 q 对应的 [first, last] 区间
@@ -112,7 +111,7 @@ local function load_idx(prefix, names)
   local ver, n, sig, dlen = str_unpack("<BxxxIII", blob, 5)
   if ver ~= 1 or n < 1 then idx_cache[prefix] = false; return nil end
 
-  -- 签名：三本词典的文件大小 + 条数，防止用户改了词典还用旧索引
+  -- 签名校验：词典变了旧索引即失效
   local s2 = 0
   local complete = true
   for _, name in ipairs(names) do
@@ -136,9 +135,9 @@ local function load_idx(prefix, names)
   return rec
 end
 
--- ────────────────────────── 后端 B：旧的全表扫描（兜底） ──────────────────────────
 
-local static_global_dict = nil
+-- 兜底全表按方案分组缓存，切方案时互不串词
+local static_global_dicts = {}
 local dict_already_loaded = false
 
 local function is_single_char(str)
@@ -181,10 +180,11 @@ local function load_single_dict(dict_name, tier, dict_map)
 end
 
 local function ensure_table_dict(env, prefix, names)
-  if static_global_dict then
-    env.dict_map = static_global_dict
+  local cached = static_global_dicts[prefix]
+  if cached then
+    env.dict_map = cached
     env.loaded = true
-    return static_global_dict
+    return cached
   end
   if env.loaded and env.dict_map then return env.dict_map end
 
@@ -192,7 +192,7 @@ local function ensure_table_dict(env, prefix, names)
   for i, name in ipairs(names) do
     load_single_dict(name, i, dict_map)
   end
-  static_global_dict = dict_map
+  static_global_dicts[prefix] = dict_map
   dict_already_loaded = true
   env.dict_map = dict_map
   env.loaded = true
@@ -200,7 +200,6 @@ local function ensure_table_dict(env, prefix, names)
   return dict_map
 end
 
--- ────────────────────────── 编码展开（带缓存） ──────────────────────────
 
 local function expand_z(pos_list, index, current_code, results)
   if #results >= MAX_CODES then return end
@@ -228,7 +227,7 @@ local function get_expanded_codes(code_str)
   return results
 end
 
--- 编码 → 量化整数（与生成脚本完全一致：len * 2^20 + 26 进制值）
+-- 编码 → 量化整数（len * 2^20 + 26 进制值）
 local function q_of(code)
   local len = #code
   if len < 1 or len > 4 then return nil end
@@ -241,10 +240,8 @@ local function q_of(code)
   return len * 1048576 + v
 end
 
--- ────────────────────────── 主流程 ──────────────────────────
 
--- 读 schema 配置得到"当前是哪套方案"。注意必须在 func 里做：
--- init 阶段 env.engine.schema 可能还没准备好，在那里取会抛错、整个 translator 被禁用。
+-- 读 schema 配置判断当前方案
 local function prepare(env)
   if env.dict_names then return end
   local prefix = "keke_wubi_86"
@@ -257,8 +254,7 @@ local function prepare(env)
   end)
   env.dict_prefix = prefix
   env.dict_ver = str_match(prefix, "keke_wubi_(%w+)$") or "86"
-  -- 目录布局：入口主词典 keke_wubi_XX 在 Rime 根目录（librime 不支持主词典带子目录），
-  -- 其余词典（含 common / system / rare）统一放在 keke_wubi_dict/ 子目录
+  -- 主词典在 Rime 根目录，其余词典在 keke_wubi_dict/ 子目录
   local sub = "keke_wubi_dict/" .. prefix .. "_"
   env.dict_names = {                 -- 层级序，与生成脚本算签名时一致
     sub .. "common",
@@ -281,21 +277,23 @@ function M.func(input, seg, env)
   prepare(env)
   local context = env.engine.context
   if not context:get_option("fuzzy_z") then
-    -- 关掉万能Z：把索引和兜底表都放掉（下次要用再读，1.4MB 读盘只要几毫秒）
+    -- 关掉万能Z：释放索引和兜底表
     if next(idx_cache) ~= nil then idx_cache = {} end
-    if env.loaded or static_global_dict then
+    if env.loaded or next(static_global_dicts) ~= nil then
       env.dict_map = nil
       env.loaded = false
-      static_global_dict = nil
+      static_global_dicts = {}
       dict_already_loaded = false
       collectgarbage("step", 200)
     end
     return
   end
+  -- 英文态不做模糊查询
+  if context:get_option("ascii_mode") then return end
   if not str_find(input, "z") then return end
   if #input > 4 then return end
 
-  -- 后端选择：优先二进制索引
+  -- 优先用二进制索引
   local use_idx = load_idx(env.dict_ver or "86", env.dict_names)
   local dict_map = nil
   if not use_idx then
@@ -306,8 +304,7 @@ function M.func(input, seg, env)
   local input_len = #input
   local max_len = (input == "z") and 3 or 4
 
-  -- 复用临时表：每次按键都新建 500 个 table 是卡顿的主要来源之一，
-  -- 挂到 env 上跨按键复用，只清内容不重新分配。
+  -- 临时表挂 env 上跨按键复用，只清内容不重新分配
   local scratch = env.scratch
   if not scratch then
     scratch = { seen = {}, order = {}, mw = {}, mc = {}, mt = {}, me = {}, ml = {} }
@@ -318,47 +315,70 @@ function M.func(input, seg, env)
   for k in pairs(seen) do seen[k] = nil end
   local nm = 0
 
-  local full = false
-  for len = input_len, max_len do
-    if full then break end
-    local padded = input .. str_rep("z", len - input_len)
-    local codes = get_expanded_codes(padded)
-    for _, code in ipairs(codes) do
-      local sw = seen[code]
-      if not sw then sw = {}; seen[code] = sw end
-      if use_idx then
-        local q = q_of(code)
-        if q then
-          local first, last = find_range(use_idx.s, use_idx.n, q)
-          for i = first, last do
-            local _, off = str_unpack("<I4I4", use_idx.s, (i - 1) * 8 + 1)
-            local wlen, tier = str_unpack("<BB", use_idx.data, off + 1)
-            local word = str_sub(use_idx.data, off + 3, off + 2 + wlen)
-            if not sw[word] then
-              sw[word] = true
-              nm = nm + 1
-              mw[nm], mc[nm], mt[nm] = word, code, tier
-              me[nm], ml[nm] = (len == input_len), len
-              if nm >= MAX_MATCHES then full = true; break end
-            end
-          end
-        end
-      else
-        local list = dict_map[code]
-        if list then
-          for i = 1, #list, 2 do
-            local word, tier = list[i], list[i + 1]
-            if not sw[word] then
-              sw[word] = true
-              nm = nm + 1
-              mw[nm], mc[nm], mt[nm] = word, code, tier
-              me[nm], ml[nm] = (len == input_len), len
-              if nm >= MAX_MATCHES then full = true; break end
-            end
+  -- 按码长配额 + 常用层优先，让反查覆盖到多码常用字；带字母的查询不配额
+  local span = max_len - input_len + 1
+  local per_len = (input == "z") and math.ceil(MAX_MATCHES / span) or MAX_MATCHES
+  local len_cnt = scratch.len_cnt
+  if not len_cnt then len_cnt = {}; scratch.len_cnt = len_cnt end
+  for k in pairs(len_cnt) do len_cnt[k] = nil end
+
+  local function budget_full(l)
+    return (len_cnt[l] or 0) >= per_len or nm >= MAX_MATCHES
+  end
+
+  -- 取一条编码下的候选；只收 tier 在 [lo, hi] 区间内的
+  local function collect_code(code, len, lo, hi)
+    if budget_full(len) then return end
+    local sw = seen[code]
+    if not sw then sw = {}; seen[code] = sw end
+    if use_idx then
+      local q = q_of(code)
+      if not q then return end
+      local first, last = find_range(use_idx.s, use_idx.n, q)
+      for i = first, last do
+        local _, off = str_unpack("<I4I4", use_idx.s, (i - 1) * 8 + 1)
+        local wlen, tier = str_unpack("<BB", use_idx.data, off + 1)
+        if tier >= lo and tier <= hi then
+          local word = str_sub(use_idx.data, off + 3, off + 2 + wlen)
+          if not sw[word] then
+            sw[word] = true
+            nm = nm + 1
+            mw[nm], mc[nm], mt[nm] = word, code, tier
+            me[nm], ml[nm] = (len == input_len), len
+            len_cnt[len] = (len_cnt[len] or 0) + 1
+            if budget_full(len) then return end
           end
         end
       end
-      if full then break end
+    else
+      local list = dict_map[code]
+      if not list then return end
+      for i = 1, #list, 2 do
+        local word, tier = list[i], list[i + 1]
+        if tier >= lo and tier <= hi and not sw[word] then
+          sw[word] = true
+          nm = nm + 1
+          mw[nm], mc[nm], mt[nm] = word, code, tier
+          me[nm], ml[nm] = (len == input_len), len
+          len_cnt[len] = (len_cnt[len] or 0) + 1
+          if budget_full(len) then return end
+        end
+      end
+    end
+  end
+
+  local tier_passes = { { 1, 1 }, { 2, 3 } }
+  for len = input_len, max_len do
+    if nm >= MAX_MATCHES then break end
+    if (len_cnt[len] or 0) < per_len then
+      local codes = get_expanded_codes(input .. str_rep("z", len - input_len))
+      for _, tr in ipairs(tier_passes) do
+        if budget_full(len) then break end
+        for _, code in ipairs(codes) do
+          if budget_full(len) then break end
+          collect_code(code, len, tr[1], tr[2])
+        end
+      end
     end
   end
   if nm == 0 then return end
