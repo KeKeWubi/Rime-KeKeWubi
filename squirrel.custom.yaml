@@ -12,8 +12,8 @@ patch:
     border_height: 10
     corner_radius: 10
     horizontal: false       #旧版Mac： true=横排；false=竖排（默认）
-    candidate_list_layout: stacked   #新版Mac： linear=横排；stacked=竖排（默认）
-    text_orientation: horizontal    #新版Mac：  文字正常横向
+    candidate_list_layout: stacked   #新版Mac鼠须管 0.15+： linear=横排；stacked=竖排（默认）
+    text_orientation: horizontal    #新版Mac鼠须管 0.15+：  文字正常横向
     layout:
       min_width: 480
       
