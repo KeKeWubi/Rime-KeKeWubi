@@ -1,5 +1,5 @@
 patch:
-  # 输入法切换列表，若您确认“不”用某种方案，按以下方法注释掉方案，对应方案文件（schema）、词典文件（dict）和索引文件（idx）也可以手动删除，
+ #输入法切换列表，若您确认“不”用某种方案，按以下方法注释掉方案，对应的方案文件（schema）、词典文件（dict）和索引文件（idx）可手动删除
   schema_list:
     - schema: keke_wubi_86  #在本行代码最前加个#可以不使用本五笔方案
     - schema: keke_wubi_98  #在本行代码最前加个#可以不使用本五笔方案
@@ -23,7 +23,7 @@ patch:
     good_old_caps_lock: true
     switch_key:
       Caps_Lock: commit_code
-      Shift_L: noop      #左Shift交给 lua_processor@*keke_wubi_shift_modes（单字母上屏模式）
+      Shift_L: noop      #左Shift交给 lua_processor@*keke_wubi_shift_modes（英文直通模式）
       Shift_R: noop      #右Shift交给 lua_processor@*keke_wubi_shift_modes 处理（英文提示模式）
       Control_L: noop
       Control_R: noop
@@ -31,7 +31,12 @@ patch:
 
 
   key_binder:
+    # bindings: 整体替换预设；Ctrl+. 切标点、候选标点一起上屏，如要恢复预设键位可改回 bindings/+:
     bindings:
+      # Ctrl+. 切换中英标点
+      - when:   always
+        accept: Control+period
+        toggle: ascii_punct
       - when:   has_menu
         accept: semicolon
         send:    2 
@@ -39,10 +44,10 @@ patch:
         accept: apostrophe
         send:    3 
       - when:   paging
-        accept: minus    #上翻页键： - 号，用单词 minus ；逗号用 comma
+        accept: minus    #上翻页键： - 号，用单词 minus ；若想改逗号用 comma
         send:   Page_Up
       - when:   has_menu
-        accept: equal    #下翻页键： = 号，用单词 equal ；句号用 period
+        accept: equal    #下翻页键： = 号，用单词 equal ；若想改句号用 period
         send:   Page_Down
         
       # 数字小键盘参与编码，注：小键盘的回车可以使候选上屏，主键的回车是编码上屏

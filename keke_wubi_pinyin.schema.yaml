@@ -1,0 +1,27 @@
+# keke_wubi_pinyin.schema.yaml
+# 部署依赖方案：只为让部署器编译拼音词典，不要写进 default.yaml 的 schema_list
+schema:
+  schema_id: "keke_wubi_pinyin"
+  name: "可可临时拼音（部署依赖，勿加入方案列表）"
+  version: "1.0"
+  description: |
+    仅供部署期编译拼音词典使用（入口：根目录 keke_wubi_pinyin.dict.yaml；
+    数据：keke_wubi_dict/keke_wubi_global_pinyin.dict.yaml）。
+    产物为 build/keke_wubi_pinyin.table.bin，与三套主方案里写的裸名一致。
+
+engine:
+  processors:
+    - speller
+  segmentors:
+    - fallback_segmentor
+  translators:
+    - table_translator
+
+speller:
+  alphabet: "abcdefghijklmnopqrstuvwxyz"
+
+translator:
+  dictionary: keke_wubi_pinyin
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: false

@@ -2,6 +2,8 @@ schema:
   schema_id: "keke_wubi_nc"
   name: "可可五笔 - 新世纪版"
   version: "1.0"
+  dependencies:
+    - keke_wubi_pinyin   #依赖方案：用于编译拼音词典
   icon: "img/zh.ico"
   ascii_icon: "img/en.ico"
   half_icon: "img/ban.ico"
@@ -13,7 +15,9 @@ schema:
 
 engine:
   processors:
-    - lua_processor@*keke_wubi_shift_modes  #Shift英文双模式：左Shift单字母上屏 / 右Shift英文提示
+    - lua_processor@*keke_wubi_semicolon_en  #分号临时英文：纯直通敲网址/邮箱/路径，Enter上屏；连按两个分号出全角分号
+    - lua_processor@*keke_wubi_shift_modes  #Shift英文双模式：左Shift英文直通 / 右Shift英文提示
+    - lua_processor@*keke_wubi_rare_guide   #`键引导生僻字：本次组字临时放行，上屏后恢复
     - ascii_composer
     - recognizer
     - key_binder
@@ -31,12 +35,13 @@ engine:
   translators:
     - punct_translator
     - table_translator
+    - table_translator@keke_wubi_pinyin       #z引导临时拼音
     - lua_translator@*keke_wubi_command_translator
     - lua_translator@*keke_wubi_fuzzy_z
-    - lua_translator@*keke_wubi_english_hint  #英文提示模式（右Shift开启，词典 english_words.txt）
+    - lua_translator@*keke_wubi_english_hint  #英文提示模式（右Shift开启）
 
   filters:
-    - lua_filter@*keke_wubi_en_mode_filter  #英文提示模式：开启时隐藏中文候选
+    - lua_filter@*keke_wubi_en_mode_filter  #英文直通态：只放行 ASCII 候选
     - lua_filter@*keke_wubi_charset_filter  #通用规范汉字表8105字脚本
     - lua_filter@*keke_wubi_length_filter  #第几码开始在候选框里提示后续编码的脚本
 #     以下两项设置，是对“单字”的处理，需要相应功能就把最前面的 # 去掉，重新部署。注：存在覆盖，应该二选一，不要都用！
@@ -45,16 +50,23 @@ engine:
 
 translator:
   dictionary: keke_wubi_nc
-  enable_charset_filter: true
+  enable_charset_filter: false  # 保持 false：生僻字过滤交给lua_filter@*keke_wubi_charset_filter，否则按 ` 查不全
   enable_user_dict: false
   enable_sentence: false    #整句输入
   enable_completion: true    #候选框编码提示的“总开关”，手机上建议为 true
+
+# z 引导临时拼音（数据本体在 keke_wubi_dict/keke_wubi_global_pinyin.dict.yaml）
+keke_wubi_pinyin:
+  dictionary: keke_wubi_pinyin
+  tags: [keke_pinyin]       #只接 keke_pinyin 标签的段（见下方 recognizer）
+  enable_completion: true    #开补全才能「打前缀出词」：zwom→我/我们
+  enable_sentence: false
+  enable_user_dict: false
 
 speller:
   alphabet: "abcdefghijklmnopqrstuvwxyz"
   initials: "abcdefghijklmnopqrstuvwxyz"
   auto_select: false                    #唯一时上屏，如果喜欢打词，慎改此项
-  max_length: 4
   min_code_length_for_completion: 3      #此处设置第几码开始在候选框里提示后续编码，手机上建议为 1
 
 switches:
@@ -65,16 +77,23 @@ switches:
   - name: ascii_punct
     states: [ 中文标点, 英文标点 ]
   - name: fuzzy_z
+    reset: 1   #1为万能z常开且不在F4菜单显示；改 0 可关闭
+  # states 第三项为空串，用于消除 F4 菜单空白行（角标仍只取前两项）
+  - name: keke_rare_once
     reset: 0
-    states: [ 禁用万能Z, 开启万能Z ]
+    states: [ "", "临时生僻字", "" ]
+  - name: keke_semi_en
+    reset: 0
+    states: [ "", "临时英文", "" ]
 
 punctuator:
   import_preset: default
-  ascii_punct:
-    hotkey: "Control+period"
 
 key_binder:
   import_preset: default
 
 recognizer:
   import_preset: default
+  # z + 至少 2 个字母才命中，打前缀出词；单打 z 或 z+1 字母不触发
+  patterns:
+    keke_pinyin: "^z[a-z]{2,}$"

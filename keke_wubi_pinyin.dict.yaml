@@ -1,0 +1,10 @@
+# keke_wubi_pinyin.dict.yaml
+# 拼音编译入口（无词条）；数据在 keke_wubi_dict/keke_wubi_global_pinyin.dict.yaml
+---
+name: keke_wubi_pinyin
+version: "1.0"
+sort: by_weight
+use_preset_vocabulary: false
+import_tables:
+  - keke_wubi_dict/keke_wubi_global_pinyin
+...
