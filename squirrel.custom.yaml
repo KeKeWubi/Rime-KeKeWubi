@@ -11,6 +11,8 @@ patch:
     border_width: 16
     border_height: 10
     corner_radius: 10
+    candidate_list_layout: stacked   # linear=横排；stacked=竖排（默认）
+    text_orientation: horizontal    # 文字正常横向
     layout:
       min_width: 480
       
