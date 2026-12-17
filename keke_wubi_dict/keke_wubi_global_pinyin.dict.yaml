@@ -1,10 +1,11 @@
+# keke_wubi_global_pinyin.dict.yaml
+# z 引导临时拼音数据本体；name 用裸名，勿带目录分隔符
 ---
 name: keke_wubi_global_pinyin
 version: "1.0"
 sort: by_weight
 use_preset_vocabulary: false
 import_tables: []
-vocabulary: zh-hans
 ...
 阿	za
 啊	za
