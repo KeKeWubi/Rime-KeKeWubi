@@ -1,6 +1,16 @@
 #!/bin/bash
 # 可可五笔 Rime - MacOS 全自动更新工具
-# 对应Windows批处理完整逻辑移植
+#
+# 相对旧版的三处安全修复（2026-12-16）：
+#   1) TLS：去掉 --insecure（旧版等于不校验证书，任何中间人都能把压缩包换掉，
+#      而包里含 lua 脚本，被换掉就是远程代码执行）。现在强制 https + TLS1.2 起。
+#   2) 校验：以前只判断「文件大小 > 0」。现在做三层：
+#        · SHA-256（可用 KEKE_SHA256=<哈希> 或第一个参数指定期望值；
+#          没指定就尝试从同源下载 <zip>.sha256，再没有就打印实际值供人工比对）
+#        · unzip -t 压缩包完整性
+#        · 内容白名单：必需文件必须在、禁止出现 exe/dll/scr 等可执行文件
+#   3) 备份：以前「先删光再解压」，一旦解压失败旧配置就没了。现在
+#        下载 → 校验 → 解压到临时目录 → **备份** → 清空 → 复制 → 失败自动回滚。
 
 clear
 echo "=============================================="
@@ -9,19 +19,58 @@ echo "=============================================="
 echo ""
 
 # ====================== 路径配置 ======================
-RIMENEW="$HOME/Library/Rime"
-ZIP_TEMP="${TMPDIR}KeKeWubi.zip"
-TMP_DIR="${TMPDIR}tmp_keke"
+RIMENEW="${KEKE_RIME_DIR:-$HOME/Library/Rime}"      # KEKE_RIME_DIR 仅用于调试
+ZIP_TEMP="${TMPDIR:-/tmp}/KeKeWubi.zip"
+TMP_DIR="${TMPDIR:-/tmp}/tmp_keke"
+LIST_TMP="${TMPDIR:-/tmp}/keke_zip_list.txt"
 UA="Chrome/120.0.0.0 MacOS/14.0"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="$(dirname "$RIMENEW")/Rime-backup-$STAMP"
+EXPECT_SHA="${KEKE_SHA256:-${1:-}}"
+
+# curl 统一参数：强制 https、TLS 1.2 起、失败重试；绝不用 --insecure
+CURL_OPTS=(-fsSL --proto '=https' --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "$UA")
+
+REQUIRED_FILES=(
+  "keke_wubi_86.schema.yaml"
+  "keke_wubi_98.schema.yaml"
+  "keke_wubi_nc.schema.yaml"
+  "keke_wubi_dict/keke_wubi_86_common.dict.yaml"
+  "lua/keke_wubi_shift_modes.lua"
+)
+FORBIDDEN_RE='\.(exe|dll|scr|com|msi|vbs|js|hta|lnk|jar|cpl|reg)$'
+
+sha256_of() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    echo ""
+  fi
+}
+
+die() {
+  echo ""
+  echo "错误：$1"
+  echo ""
+  [ -n "${2:-}" ] && echo "$2"
+  rm -f "$ZIP_TEMP" 2>/dev/null
+  rm -rf "$TMP_DIR" 2>/dev/null
+  rm -f "$LIST_TMP" 2>/dev/null
+  read -p "按回车退出..." _
+  exit 1
+}
 
 # ====================== 备份提醒 ======================
-echo "重要提醒！更新会清空Rime目录全部旧配置文件"
+echo "重要提醒！更新会替换 Rime 目录全部旧配置文件"
 echo ""
 echo " ⚠️ 若修改了鼠须管「用户文件夹」位置，更新完成后需要手动把文件复制到自定义目录！"
 echo ""
-echo " ⚠️ 个人词库文件（如 keke_wubi_86_user.dict.yaml）请提前备份！"
+echo " ⚠️ 个人词库文件（如 keke_wubi_86_user.dict.yaml）会被一起替换，"
+echo "     本脚本会自动备份到：$BACKUP"
 echo ""
-echo " ⚠️ 下载校验通过后会清空全部旧Rime文件，确认已备份再继续！"
+echo " ⚠️ 下载并校验通过后才会清空旧文件；失败可回滚。"
 echo ""
 echo "按回车键继续更新；直接关闭窗口退出"
 read -r
@@ -33,93 +82,140 @@ echo ""
 ZIP_GITHUB="https://github.com/KeKeWubi/Rime-KeKeWubi/archive/refs/heads/main.zip"
 ZIP_OFFICIAL="https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
-# 新建Rime目录（不存在则创建）
 mkdir -p "$RIMENEW"
 
 echo "1. 清理系统缓存旧临时文件"
 rm -rf "$TMP_DIR" 2>/dev/null
 rm -f "$ZIP_TEMP" 2>/dev/null
+rm -f "$LIST_TMP" 2>/dev/null
 
-echo "2. 优先从GitHub下载源码包至系统临时目录..."
-# curl 下载，携带UA
-curl -fsSL --insecure -A "$UA" -o "$ZIP_TEMP" "$ZIP_GITHUB"
-if [ $? -ne 0 ]; then
-    echo "警告：GitHub下载失败，自动切换可可五笔官网备用通道..."
+echo "2. 优先从GitHub下载源码包至系统临时目录（https 证书校验开启）..."
+USED_URL="$ZIP_GITHUB"
+if ! curl "${CURL_OPTS[@]}" -o "$ZIP_TEMP" "$ZIP_GITHUB"; then
+    echo "   警告：GitHub下载失败，自动切换可可五笔官网备用通道..."
     rm -f "$ZIP_TEMP" 2>/dev/null
-    curl -fsSL --insecure -A "$UA" -o "$ZIP_TEMP" "$ZIP_OFFICIAL"
-
-    # 校验官网下载文件存在且大于0字节
-    if [ -f "$ZIP_TEMP" ]; then
-        FILESIZE=$(stat -f%z "$ZIP_TEMP")
-        if [ "$FILESIZE" -gt 0 ]; then
-            echo "可可五笔官网通道下载成功"
-        else
-            echo "错误：官网下载得到空文件，网络异常"
-            echo "手动下载地址：$ZIP_OFFICIAL"
-            read -p "按回车退出..."
-            exit 1
-        fi
-    else
-        echo "错误：官网下载失败，未生成压缩包"
-        echo "GitHub源：$ZIP_GITHUB"
-        echo "官网源：$ZIP_OFFICIAL"
-        read -p "按回车退出..."
-        exit 1
+    USED_URL="$ZIP_OFFICIAL"
+    if ! curl "${CURL_OPTS[@]}" -o "$ZIP_TEMP" "$ZIP_OFFICIAL"; then
+        die "两个下载源都失败（网络不通或被证书校验拦下）。" "手动下载地址：$ZIP_OFFICIAL"
     fi
+    echo "   官网通道下载成功"
 else
-    echo "GitHub下载成功"
+    echo "   GitHub下载成功"
 fi
 
 # ====================== 压缩包校验 ======================
 echo ""
-echo "3. 校验压缩包完整性"
-if [ ! -f "$ZIP_TEMP" ]; then
-    echo "错误：压缩包丢失，下载异常"
-    read -p "按回车退出..."
-    exit 1
+echo "3. 校验压缩包（SHA-256 / 完整性 / 内容白名单）"
+
+[ -f "$ZIP_TEMP" ] || die "压缩包丢失，下载异常。"
+ZSIZE=$(stat -f%z "$ZIP_TEMP" 2>/dev/null || stat -c%s "$ZIP_TEMP" 2>/dev/null)
+[ "${ZSIZE:-0}" -gt 0 ] || die "压缩包为空（0 字节），下载被中断。"
+
+GOT_SHA="$(sha256_of "$ZIP_TEMP")"
+if [ -z "$EXPECT_SHA" ]; then
+    # 站点若发布了同名 .sha256 就用它；没有则留空，转人工比对
+    if curl "${CURL_OPTS[@]}" --max-time 20 -o "${TMPDIR:-/tmp}/keke.sha256" "${USED_URL}.sha256" 2>/dev/null; then
+        EXPECT_SHA="$(awk '{print $1}' "${TMPDIR:-/tmp}/keke.sha256" | head -n 1)"
+        echo "   已取到官方 .sha256 校验值"
+    fi
+    rm -f "${TMPDIR:-/tmp}/keke.sha256" 2>/dev/null
 fi
-FILESIZE=$(stat -f%z "$ZIP_TEMP")
-if [ "$FILESIZE" -eq 0 ]; then
-    echo "错误：压缩包为空，下载中断"
-    rm -f "$ZIP_TEMP"
-    read -p "按回车退出..."
-    exit 1
+
+if [ -n "$GOT_SHA" ]; then
+    echo "   SHA-256：$GOT_SHA"
+    if [ -n "$EXPECT_SHA" ]; then
+        if [ "$(echo "$GOT_SHA" | tr 'A-F' 'a-f')" != "$(echo "$EXPECT_SHA" | tr 'A-F' 'a-f')" ]; then
+            die "SHA-256 不一致，压缩包可能被篡改或下载损坏，已中止（未改动任何本地文件）。" \
+                "期望：$EXPECT_SHA"$'\n'"实际：$GOT_SHA"
+        fi
+        echo "   SHA-256 与期望值一致 ✓"
+    else
+        echo "   （官网未提供 .sha256。若你在网页上看到校验值，可用 KEKE_SHA256=<值> 重跑本脚本比对）"
+    fi
+else
+    echo "   警告：本机没有 shasum/sha256sum，跳过哈希比对（完整性校验仍然继续）"
+fi
+
+unzip -t "$ZIP_TEMP" >/dev/null 2>&1 || die "压缩包完整性校验失败（unzip -t 不通过），可能已损坏。"
+
+echo "4. 在系统缓存目录解压并检查内容"
+rm -rf "$TMP_DIR" 2>/dev/null
+mkdir -p "$TMP_DIR" || die "无法创建临时目录 $TMP_DIR"
+unzip -q "$ZIP_TEMP" -d "$TMP_DIR" || die "解压失败，压缩包可能损坏。"
+SRC="$TMP_DIR/Rime-KeKeWubi-main"
+[ -d "$SRC" ] || die "压缩包结构不对：里面没有 Rime-KeKeWubi-main 目录。"
+
+for f in "${REQUIRED_FILES[@]}"; do
+    [ -f "$SRC/$f" ] || die "压缩包里缺少必需文件：$f" "这份包不是可可五笔的完整包，已中止。"
+done
+
+if find "$SRC" -type f -print | grep -Eiq "$FORBIDDEN_RE"; then
+    echo "   发现可执行文件，列出前 5 个："
+    find "$SRC" -type f -print | grep -Ei "$FORBIDDEN_RE" | head -n 5
+    die "压缩包里出现了 exe/dll/scr 之类的可执行文件，正常发布包里不会有，已中止。"
+fi
+echo "   内容检查通过（必需文件齐全，无可执行文件）"
+
+# ====================== 备份 ======================
+echo ""
+echo "5. 备份现有配置"
+BACKUP_OK=0
+if [ -d "$RIMENEW" ] && [ -n "$(find "$RIMENEW" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
+    mkdir -p "$BACKUP" || die "无法创建备份目录 $BACKUP"
+    cp -a "$RIMENEW/." "$BACKUP/" 2>/dev/null || die "备份失败（可能是磁盘空间不足），已中止，未改动任何文件。"
+    N_SRC=$(find "$RIMENEW" -mindepth 1 | wc -l | tr -d ' ')
+    N_BAK=$(find "$BACKUP" -mindepth 1 | wc -l | tr -d ' ')
+    if [ "$N_BAK" -lt "$N_SRC" ]; then
+        die "备份不完整（原目录 $N_SRC 项，备份 $N_BAK 项），已中止，未改动任何文件。"
+    fi
+    {
+        echo "备份时间：$STAMP"
+        echo "来源目录：$RIMENEW"
+        echo "更新包：$USED_URL"
+        echo "SHA-256：${GOT_SHA:-未知}"
+        echo "项数：$N_BAK"
+    } > "$BACKUP/update.log" 2>/dev/null
+    BACKUP_OK=1
+    echo "   已备份到：$BACKUP（$N_BAK 项）"
+else
+    echo "   Rime 目录为空或不存在，跳过备份"
 fi
 
 # ====================== 清空原有Rime目录 ======================
-echo "校验通过，清空Rime目录全部原有内容"
-find "$RIMENEW" -mindepth 1 -delete
-echo "   Rime旧文件清理完成，目录干净无残留"
 echo ""
-
-# ====================== 解压压缩包 ======================
-echo "4. 在系统缓存目录解压压缩包"
-rm -rf "$TMP_DIR" 2>/dev/null
-mkdir -p "$TMP_DIR"
-unzip -q "$ZIP_TEMP" -d "$TMP_DIR"
-
-# 校验解压后的目录结构（固定Rime-KeKeWubi-main文件夹）
-if [ ! -d "$TMP_DIR/Rime-KeKeWubi-main" ]; then
-    echo "错误：压缩包损坏，解压失败"
-    rm -f "$ZIP_TEMP"
-    rm -rf "$TMP_DIR"
-    read -p "按回车退出..."
-    exit 1
-fi
+echo "6. 清空 Rime 目录（内容已备份）"
+find "$RIMENEW" -mindepth 1 -delete 2>/dev/null
+echo "   旧文件清理完成"
 
 # ====================== 复制文件到Rime ======================
-echo "5. 将全部配置文件复制到Rime根目录"
-cp -R "$TMP_DIR/Rime-KeKeWubi-main/"* "$RIMENEW/"
+echo ""
+echo "7. 将全部配置文件复制到 Rime 根目录"
+if ! cp -a "$SRC/." "$RIMENEW/"; then
+    echo "   复制失败，正在从备份回滚..."
+    if [ "$BACKUP_OK" = "1" ]; then
+        find "$RIMENEW" -mindepth 1 -delete 2>/dev/null
+        cp -a "$BACKUP/." "$RIMENEW/" && echo "   已回滚到更新前的状态：$RIMENEW"
+    else
+        echo "   没有备份可回滚（原目录本来是空的）。"
+    fi
+    die "复制配置文件失败，更新未完成。"
+fi
 
 # ====================== 清理临时文件 ======================
-echo "6. 清理系统全部临时文件"
-rm -rf "$TMP_DIR"
-rm -f "$ZIP_TEMP"
+echo ""
+echo "8. 清理临时文件"
+rm -rf "$TMP_DIR" 2>/dev/null
+rm -f "$ZIP_TEMP" 2>/dev/null
 
 # ====================== 完成提示 ======================
 echo ""
 echo "=============================================="
 echo "✅ 可可五笔配置文件已部署至目录：$RIMENEW"
+if [ "$BACKUP_OK" = "1" ]; then
+    echo ""
+    echo "旧配置备份在：$BACKUP"
+    echo "需要还原时，把备份目录里的内容复制回 $RIMENEW 即可（先清空该目录）。"
+fi
 echo ""
 echo "按回车键自动打开Rime配置文件夹"
 echo ""
@@ -128,5 +224,5 @@ echo "未修改目录：打开鼠须管（Squirrel）托盘 → 重新部署 即
 echo "=============================================="
 echo ""
 read -r
-open "$RIMENEW"
+open "$RIMENEW" 2>/dev/null
 exit 0
