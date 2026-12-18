@@ -241,6 +241,86 @@ local function q_of(code)
 end
 
 
+-- ===== 临时生僻字（` 引导）：从第 1 码就按前缀展开生僻单字 =====
+-- 五笔的 prefix 补全要第 3 码才触发（speller/min_code_length_for_completion），
+-- 生僻字模式下前两码会一个候选都没有；这里直接用二进制索引按前缀取 tier=3 的生僻单字。
+local RARE_PREFIX_LIMIT = 200   -- 单次最多给出的生僻候选数，防止一码展开上千条
+
+local function prefix_value(code)
+  local v = 0
+  for i = 1, #code do
+    local b = code:byte(i)
+    if b < 97 or b > 122 then return nil end
+    v = v * 26 + (b - 97)
+  end
+  return v
+end
+
+local function code_of(q)
+  local len = floor(q / 1048576)
+  local v = q % 1048576
+  local t = {}
+  for i = len, 1, -1 do
+    t[i] = str_char(97 + v % 26)
+    v = floor(v / 26)
+  end
+  return table.concat(t)
+end
+
+local function match_pattern(code, input)
+  if #code < #input then return false end
+  for i = 1, #input do
+    local c = input:byte(i)
+    if c ~= 122 and c ~= code:byte(i) then return false end   -- 122 = 'z'，万能z当任意字母
+  end
+  return true
+end
+
+local function yield_rare_prefix(input, seg, env)
+  local idx = load_idx(env.dict_ver or "86", env.dict_names)
+  if not idx then return end
+  -- 万能z：z 当任意字母，取第一个 z 之前的部分做前缀；z 打头时前缀为空 → 首码逐个字母试
+  local zpos = str_find(input, "z")
+  local lit = zpos and str_sub(input, 1, zpos - 1) or input
+  local starts
+  if lit == "" then
+    starts = {}
+    for b = 97, 121 do starts[#starts + 1] = str_char(b) end    -- a..y（码里没有 z）
+  else
+    starts = { lit }
+  end
+  local seen, n = {}, 0
+  for _, pre in ipairs(starts) do
+    local base = prefix_value(pre)
+    if base then
+      for len = math.max(#input, #pre), 4 do
+        local scale = 26 ^ (len - #pre)
+        local lo = len * 1048576 + base * scale
+        local hi = lo + scale - 1
+        local first = find_range(idx.s, idx.n, lo)     -- 只要 lower bound
+        for i = first, idx.n do
+          local q = str_unpack("<I4", idx.s, (i - 1) * 8 + 1)
+          if q > hi then break end
+          local _, off = str_unpack("<I4I4", idx.s, (i - 1) * 8 + 1)
+          local wlen, tier = str_unpack("<BB", idx.data, off + 1)
+          if tier == 3 then                            -- 3 = rare 词库
+            local word = str_sub(idx.data, off + 3, off + 2 + wlen)
+            if not seen[word] then
+              local code = code_of(q)
+              if match_pattern(code, input) then
+                seen[word] = true
+                n = n + 1
+                yield(Candidate("table", seg.start, seg._end, word, "[" .. code .. "]"))
+                if n >= RARE_PREFIX_LIMIT then return end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
 -- 读 schema 配置判断当前方案
 local function prepare(env)
   if env.dict_names then return end
@@ -276,6 +356,12 @@ end
 function M.func(input, seg, env)
   prepare(env)
   local context = env.engine.context
+  -- 临时生僻字：1~2 码按前缀展开（不受 3 码补全门槛限制）；
+  -- 带万能z 的任意长度都由自己展开——含 z 的查询在生僻字模式下靠原生补全只会得到空候选
+  if context:get_option("keke_rare_once") and #input >= 1 and #input <= 4
+     and (#input <= 2 or str_find(input, "z")) then
+    return yield_rare_prefix(input, seg, env)
+  end
   if not context:get_option("fuzzy_z") then
     -- 关掉万能Z：释放索引和兜底表
     if next(idx_cache) ~= nil then idx_cache = {} end

@@ -73,6 +73,14 @@ local function processor(key, env)
     pcall(function() rare = ctx:get_option(OPT_RARE) == true end)
     local last = env.__rare_guide_last_input or ""
 
+    -- 上屏/取消检测，必须放在反引号处理之前：
+    -- 组字结束后 input 由非空变空，说明上一轮已经上屏或取消，立刻退出临时生僻字；
+    -- 否则"上屏后再按 `"会被当成连按两下，把全角「｀」打上屏。
+    if rare and last ~= "" and input == "" then
+      set_opt(ctx, OPT_RARE, false)
+      rare = false
+    end
+
     -- 反引号：第一次置位引导生僻字；空输入时再按一次 -> 上屏中文全角「｀」并退出。
     -- 中文态的 ` 已被本脚本拿去做引导键，全角反引号只有这条路能打出来。
     -- 组字中按 ` 仍是清空残留并翻转引导态，不输出字符。
@@ -91,16 +99,11 @@ local function processor(key, env)
       return kAccepted                     -- 吞掉 `，不进编码
     end
 
-    -- Esc / 空输入下的空格回车：取消引导
+    -- Esc / 空输入下的空格回车：立刻取消引导
     if code == KEY_ESCAPE or ((code == KEY_SPACE or code == KEY_RETURN) and input == "") then
       if rare then set_opt(ctx, OPT_RARE, false) end
-      env.__rare_guide_last_input = input
+      env.__rare_guide_last_input = ""
       return kNoop
-    end
-
-    -- 上屏检测：input 由非空变空 → 本次引导结束，恢复常用字词
-    if rare and last ~= "" and input == "" then
-      set_opt(ctx, OPT_RARE, false)
     end
 
     env.__rare_guide_last_input = input
