@@ -205,10 +205,26 @@ local function keke_wubi_charset_filter(input, env)
     return
   end
   local is_extended = ctx:get_option("extended_charset")
-  -- ` 键一次性引导：本次组字临时放行生僻字，上屏后清零
-  local rare_once = ctx:get_option("keke_rare_once")
-  for entry in input:iter() do
-    if is_extended or rare_once then
+  -- ` 键一次性引导：本次组字临时只查生僻字，上屏后清零
+    local rare_once = ctx:get_option("keke_rare_once")
+    -- 临时生僻字：只检索 8105 之外的单字（等价于原来的 rare 白名单，但不再读词库文件）
+    for entry in input:iter() do
+        if rare_once then
+            local text = entry.text
+            local n = type(text) == "string" and utf8_len(text) or nil
+            if n == 1 then
+                local okc, cp = pcall(utf8_codepoint, text)
+                if okc and cp and not is_common(cp) then
+                    pcall(function()
+                        local old = entry.comment or ""
+                        if not old:find("生僻", 1, true) then
+                            entry.comment = old == "" and "〔生僻〕" or (old .. " 〔生僻〕")
+                        end
+                    end)
+                    yield(entry)
+                end
+            end
+        elseif is_extended then
       -- 给不在 8105 内的生僻单字打上 〔生僻〕 标记（追加，不覆盖已有 comment）
       local text = entry.text
       local n = type(text) == "string" and utf8_len(text) or nil
@@ -223,7 +239,7 @@ local function keke_wubi_charset_filter(input, env)
           end)
         end
       end
-      yield(entry)                    -- 支持生僻字 / ` 引导：全部放行
+      yield(entry)                    -- 支持生僻字：全部放行，只给生僻字加标记
     else
       local text = entry.text
       local n = utf8_len(text)        -- 损坏 UTF-8 时返回 nil，必须判空后再比较
