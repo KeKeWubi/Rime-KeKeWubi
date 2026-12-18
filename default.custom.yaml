@@ -31,26 +31,24 @@ patch:
 
 
   key_binder:
-    # bindings: 整体替换预设；Ctrl+. 切标点、候选标点一起上屏，如要恢复预设键位可改回 bindings/+:
     bindings:
-      # Ctrl+. 切换中英标点
       - when:   always
         accept: Control+period
         toggle: ascii_punct
       - when:   has_menu
         accept: semicolon
-        send:    2 
+        send:    2
       - when:   has_menu
         accept: apostrophe
-        send:    3 
+        send:    3
       - when:   paging
         accept: minus    #上翻页键： - 号，用单词 minus ；若想改逗号用 comma
         send:   Page_Up
       - when:   has_menu
         accept: equal    #下翻页键： = 号，用单词 equal ；若想改句号用 period
         send:   Page_Down
-        
-      # 数字小键盘参与编码，注：小键盘的回车可以使候选上屏，主键的回车是编码上屏
+
+      # 数字小键盘参与编码，注：小键盘的回车可以使候选上屏；主回车键默认是编码上屏，修改要参考后面的 “定义主回车键功能”
       - when: composing
         accept: KP_0
         send: 0
@@ -87,11 +85,16 @@ patch:
       - when: has_menu
         accept: KP_Enter
         send: space
-        
+
+      #定义主回车键功能：1 首选上屏，2 编码清屏，3 编码上屏（rime默认）。把下面两行中的某一行开头的 # 去掉即启用该档，两行都保留 # 就是第 3 档 编码上屏。
+      #- { when: has_menu, accept: Return, send: space }     #第1档 首选上屏：有候选→高亮项上屏；无候选→回落为编码上屏
+      #- { when: composing, accept: Return, send: Escape }   #第2档 编码清屏：只要有编码就清（含半截码）；Escape 必须配 composing 才清得干净
+
   recognizer:
     patterns:
       email: "^[-_.0-9A-Za-z]+@.*$"
       uppercase: "[A-Z][-_+.'0-9A-Za-z]*$"
       url: "^(?:www\\.|mailto:|file:|ftp[:./]|localhost)[a-zA-Z0-9_\\-./%&=?#~+@]*$"
-      phrase: "^'" 
+      phrase: "^'"
       cmd: "^(help|conf|conv|date|time|week|rmb[0-9%.]+)$"
+	  
