@@ -10,12 +10,13 @@ import sys, struct, os
 
 if len(sys.argv) != 4 or sys.argv[2] not in ("86", "98", "nc"):
     print("用法: python3 gen_fuzzy_idx.py <Rime目录> <86|98|nc> <输出.idx>")
+    print("（目录支持 ~ 与 %APPDATA% 写法，cmd / PowerShell / bash 通用）")
     print("示例: python3 gen_fuzzy_idx.py ~/Library/Rime 86 ~/Library/Rime/lua/keke_fuzzy_z_86.idx")
     sys.exit(1)
 
-RIME = sys.argv[1]
-VER = sys.argv[2]                      # 86 / 98 / nc
-OUT = sys.argv[3]
+RIME = os.path.expanduser(os.path.expandvars(sys.argv[1]))
+VER = sys.argv[2]
+OUT = os.path.expanduser(os.path.expandvars(sys.argv[3]))
 
 def q_of(code):
     if not (1 <= len(code) <= 4):
@@ -27,7 +28,6 @@ def q_of(code):
         v = v * 26 + (ord(ch) - 97)
     return len(code) * 1048576 + v
 
-# 目录布局：入口主词典 keke_wubi_XX 在 Rime 根目录，common / system / rare 在 keke_wubi_dict/ 下
 groups = [(1, f"keke_wubi_dict/keke_wubi_{VER}_common"), (2, f"keke_wubi_dict/keke_wubi_{VER}_system"), (3, f"keke_wubi_dict/keke_wubi_{VER}_rare")]
 
 seen = set()
@@ -53,7 +53,7 @@ for tier, name in groups:
                 continue
             word = parts[0].strip()
             code = parts[1].strip()
-            if len(word) != 1:          # 只收单字（与 utf8.len(word)==1 等价）
+            if len(word) != 1:
                 continue
             q = q_of(code)
             if q is None:
@@ -79,7 +79,7 @@ for q, word, tier in recs:
     off += 2 + len(wb)
 
 sig = 0
-for tier, name in groups:              # 层级序（common → system → rare），与 lua 端一致
+for tier, name in groups:
     sig = (sig * 131 + sizes[name]) & 0xFFFFFFFF
 sig = (sig ^ len(entries)) & 0xFFFFFFFF
 

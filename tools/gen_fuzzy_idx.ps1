@@ -1,37 +1,49 @@
-﻿# ============================================================
-#  生成万能Z 紧凑二进制索引 keke_fuzzy_z_<86|98|nc>.idx
-#  （Windows 自带 PowerShell，无需安装 Python）
+# ============================================================
+#  Build the fuzzy-Z compact binary index keke_fuzzy_z_<86|98|nc>.idx
+#  Pure Windows PowerShell - no Python needed.
 #
-#  三种运行方式（任选其一）：
-#    1) 双击同目录的 gen_fuzzy_idx.bat        （推荐）
-#    2) 右键本文件 - 使用 PowerShell 运行      （不传参数：自动定位 Rime 目录，
-#                                              一次生成 86 / 98 / nc 三套）
-#    3) 命令行带参数（可只生成一个方案）：
-#       powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen_fuzzy_idx.ps1 "<Rime目录>" 86 "<输出.idx>"
+#  ASCII ONLY ON PURPOSE - same rule as gen_fuzzy_idx.bat.
+#  Windows PowerShell 5.1 reads a BOM-less UTF-8 file as ANSI (GBK);
+#  a Chinese string literal then ends on a broken byte, swallows its
+#  closing quote, and the whole script dies with a pile of
+#  "unexpected token" / "missing )" ParseError. Keep this file 7-bit
+#  ASCII: then it parses and prints correctly under 5.1 and 7.x, with
+#  any code page, even if the BOM gets stripped on the way.
 #
-#  算法与 tools/gen_fuzzy_idx.py 完全一致：
-#    只收单字；q = len(code)*1048576 + 26进制值；按 q 升序、
-#    同 q 保持词典顺序；签名 = 三本词典文件大小滚动哈希 ^ 条目数
+#  Three ways to run it:
+#    1) double-click gen_fuzzy_idx.bat in the same folder   (recommended)
+#    2) right-click this file - Run with PowerShell          (no args:
+#       auto-locates the Rime folder, builds all three versions)
+#    3) with arguments (single version):
+#       powershell -NoProfile -ExecutionPolicy Bypass -File tools\gen_fuzzy_idx.ps1 "<RimeDir>" 86 "<out.idx>"
 #
-#  格式：
+#  Progress is printed step by step: which dict is being read, how many
+#  single-char entries it yielded, sorting, writing, elapsed time.
+#  All three versions take ~30-40 s (PowerShell's Sort-Object is much
+#  slower than Python's sort - that is normal, not a hang).
+#
+#  Algorithm is identical to tools/gen_fuzzy_idx.py:
+#    single-char entries only; q = len(code)*1048576 + base-26 value;
+#    sort by q ascending, stable within equal q; sig = rolling hash of
+#    the three dict file sizes ^ entry count.
+#
+#  Format:
 #    header(20B): 'KKEZ' | ver u8 | 3B pad | n u32 | sig u32 | dlen u32 | 4B pad
-#    entries: n x 8B (q u32, off u32) 按 q 升序
-#    data   : 每条 (wlen u8, tier u8, word bytes)
+#    entries: n x 8B (q u32, off u32), ascending q
+#    data   : per record (wlen u8, tier u8, word bytes)
 # ============================================================
 param(
-    [string]$Rime,    # 省略 = 本文件所在目录的上一级
-    [string]$Ver,     # 省略 = 86 / 98 / nc 全做；或只写其中一个
-    [string]$Out      # 省略 = <Rime>\lua\keke_fuzzy_z_<Ver>.idx
+    [string]$Rime,
+    [string]$Ver,
+    [string]$Out
 )
 
 $ErrorActionPreference = 'Stop'
 
-# 无参数运行（右键/双击 ps1）时，结束前停一下，让窗口能看清结果
 $interactive = ($PSBoundParameters.Count -eq 0)
 
 $utf8 = New-Object System.Text.UTF8Encoding($false, $false)
 
-# 与 python 端 len(word)==1 等价（含增补平面汉字，如“𠀀”）
 function Test-SingleChar([string]$s) {
     if ([string]::IsNullOrEmpty($s)) { return $false }
     if ($s.Length -eq 1) { return $true }
@@ -39,7 +51,6 @@ function Test-SingleChar([string]$s) {
     return $false
 }
 
-# 编码转 q 值；非法返回 -1
 function Get-Q([string]$code) {
     $n = $code.Length
     if ($n -lt 1 -or $n -gt 4) { return -1 }
@@ -51,14 +62,12 @@ function Get-Q([string]$code) {
     return [uint32]($n * 1048576 + $v)
 }
 
-# 生成一个方案的索引
 function Generate-Idx {
     param([string]$RimeDir, [string]$V, [string]$OutPath)
 
     $RimeDir = $RimeDir.TrimEnd('\', '/')
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
-    # ---- 1. 读取三本词典，收单字 ----
-    # 目录布局：入口主词典 keke_wubi_XX 在 Rime 根目录，common / system / rare 在 keke_wubi_dict/ 下
     $groups = @(
         @(1, "keke_wubi_dict/keke_wubi_${V}_common"),
         @(2, "keke_wubi_dict/keke_wubi_${V}_system"),
@@ -66,15 +75,16 @@ function Generate-Idx {
     )
 
     $seen  = New-Object 'System.Collections.Generic.HashSet[string]'
-    $recs  = New-Object 'System.Collections.Generic.List[object]'   # 每项: @(q, 序号, word, tier)
+    $recs  = New-Object 'System.Collections.Generic.List[object]'
     $sizes = @{}
+    $tierCount = @{}
     $seq   = 0
 
     foreach ($g in $groups) {
         $tier = [byte]$g[0]
         $name = $g[1]
         $path = Join-Path $RimeDir ($name + '.dict.yaml')
-        if (-not (Test-Path -LiteralPath $path)) { throw "缺少词典文件：$path（三本必须齐全，否则生成的索引无效）" }
+        if (-not (Test-Path -LiteralPath $path)) { throw "missing dict file: $path (all three must exist, otherwise the index would be invalid)" }
         $sizes[$name] = (Get-Item -LiteralPath $path).Length
 
         $lines    = [System.IO.File]::ReadAllLines($path, $utf8)
@@ -91,24 +101,27 @@ function Generate-Idx {
             if ($parts.Length -lt 2) { continue }
             $word = $parts[0].Trim()
             $code = $parts[1].Trim()
-            if (-not (Test-SingleChar $word)) { continue }   # 只收单字
+            if (-not (Test-SingleChar $word)) { continue }
             $q = Get-Q $code
             if ($q -lt 0) { continue }
             $key = "$q`t$word"
-            if (-not $seen.Add($key)) { continue }           # 同码同字去重
+            if (-not $seen.Add($key)) { continue }
             $recs.Add(@([uint32]$q, $seq, $word, $tier))
             $seq++
+            $tierCount["$tier"] = 1 + [int]$tierCount["$tier"]
         }
+
+        Write-Host ("  - {0,-34} {1,12:N0} bytes   chars {2,8:N0}" -f (Split-Path -Leaf $path), $sizes[$name], [int]$tierCount["$tier"])
     }
 
-    if ($recs.Count -eq 0) { throw "没有读到任何词条，请确认目录里有 keke_wubi_${V}_*.dict.yaml" }
+    if ($recs.Count -eq 0) { throw "no records read - check that keke_wubi_${V}_*.dict.yaml exists in that folder" }
 
-    # ---- 2. 稳定排序：q 升序，同 q 保持词典顺序（与 python sort 一致）----
+    Write-Host ("  {0:N0} records, sorting + writing ..." -f $recs.Count)
+
     $sorted = $recs | Sort-Object -Property @{Expression = { $_[0] } }, @{Expression = { $_[1] } }
 
-    # ---- 3. 组装 data 与偏移表 ----
     $msData  = New-Object System.IO.MemoryStream
-    $entries = New-Object 'System.Collections.Generic.List[object]'   # 每项: @(q, off)
+    $entries = New-Object 'System.Collections.Generic.List[object]'
     $off     = [uint32]0
 
     foreach ($r in $sorted) {
@@ -128,23 +141,21 @@ function Generate-Idx {
     $n    = $entries.Count
     $dlen = [int]$msData.Length
 
-    # ---- 4. 签名（三本词典按层级序 common → system → rare + 条目数，与 lua 端一致）----
     $sig = [uint32]0
     foreach ($g in $groups) {
         $sig = [uint32](([uint64]$sig * 131 + [uint64]$sizes[$g[1]]) -band 0xFFFFFFFF)
     }
     $sig = [uint32](([uint64]$sig -bxor [uint64]$n) -band 0xFFFFFFFF)
 
-    # ---- 5. 写文件 ----
     $ms = New-Object System.IO.MemoryStream
     $bw = New-Object System.IO.BinaryWriter($ms)
-    $bw.Write([byte[]](0x4B, 0x4B, 0x45, 0x5A))    # 'KKEZ'
-    $bw.Write([byte]1)                              # ver
-    $bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([byte]0)   # 3B pad
+    $bw.Write([byte[]](0x4B, 0x4B, 0x45, 0x5A))
+    $bw.Write([byte]1)
+    $bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([byte]0)
     $bw.Write([uint32]$n)
     $bw.Write([uint32]$sig)
     $bw.Write([uint32]$dlen)
-    $bw.Write([byte[]](0, 0, 0, 0))                 # 4B pad
+    $bw.Write([byte[]](0, 0, 0, 0))
     foreach ($e in $entries) {
         $bw.Write([uint32]$e[0])
         $bw.Write([uint32]$e[1])
@@ -156,40 +167,66 @@ function Generate-Idx {
     [System.IO.File]::WriteAllBytes($OutPath, $ms.ToArray())
     $bw.Close(); $ms.Close(); $msData.Close()
 
-    Write-Host ("{0}: 条目 {1}  data {2}  文件 {3}  sig {4}" -f $V, $n, $dlen, (Get-Item -LiteralPath $OutPath).Length, $sig)
+    $sw.Stop()
+    Write-Host ("  -> {0}  {1:N0} bytes  sig {2}  {3:N1}s" -f (Split-Path -Leaf $OutPath), (Get-Item -LiteralPath $OutPath).Length, $sig, $sw.Elapsed.TotalSeconds)
 }
 
 try {
-    # ---- 定位目录与方案 ----
     $tools = $PSScriptRoot
     if (-not $tools) { $tools = Split-Path -Parent $MyInvocation.MyCommand.Path }
 
     if (-not $Rime) { $Rime = Split-Path -Parent $tools }
-    if (-not (Test-Path -LiteralPath $Rime)) { throw "Rime 目录不存在：$Rime" }
+    if (-not (Test-Path -LiteralPath $Rime)) { throw "Rime folder not found: $Rime" }
 
     if ($Ver) {
-        if (@('86', '98', 'nc') -notcontains $Ver) { throw "Ver 只能是 86 / 98 / nc，收到：$Ver" }
+        if (@('86', '98', 'nc') -notcontains $Ver) { throw "Ver must be 86 / 98 / nc, got: $Ver" }
         $vers = @($Ver)
     } else {
         $vers = @('86', '98', 'nc')
     }
 
+    $fullBanner = -not $Ver
+    if ($fullBanner) {
+        Write-Host ""
+        Write-Host "============================================================"
+        Write-Host " Keke Wubi - fuzzy-Z index builder"
+        Write-Host (" Rime dir : {0}" -f $Rime)
+        if ($Out) { Write-Host (" Output   : {0}" -f $Out) }
+        else      { Write-Host (" Output   : {0}" -f (Join-Path $Rime 'lua')) }
+        Write-Host (" Versions : {0}" -f ($vers -join ', '))
+        Write-Host "============================================================"
+        Write-Host ""
+    }
+
+    $i = 0
     foreach ($v in $vers) {
+        $i++
+        Write-Host ("[{0}/{1}] {2}" -f $i, $vers.Count, $v)
         $outPath = $Out
         if (-not $outPath) { $outPath = Join-Path $Rime ("lua\keke_fuzzy_z_" + $v + ".idx") }
         $luaDir = Split-Path -Parent $outPath
         if ($luaDir -and -not (Test-Path -LiteralPath $luaDir)) { New-Item -ItemType Directory -Path $luaDir -Force | Out-Null }
         Generate-Idx -RimeDir $Rime -V $v -OutPath $outPath
+        Write-Host ""
+    }
+
+    if ($fullBanner) {
+        Write-Host "============================================================"
+        Write-Host (" Done: {0} index file(s) written" -f $vers.Count)
+        Write-Host " Next: right-click the Weasel tray icon -> Redeploy"
+        Write-Host "       (without redeploy the IME keeps reading the old idx)"
+        Write-Host " Check: F4, turn fuzzy-Z on, type z / zzz"
+        Write-Host "============================================================"
     }
     exit 0
 }
 catch {
-    Write-Host ("错误：{0}" -f $_.Exception.Message)
+    Write-Host ("ERROR: {0}" -f $_.Exception.Message)
     exit 1
 }
 finally {
     if ($interactive) {
         Write-Host ""
-        Read-Host "运行结束，按回车键退出" | Out-Null
+        Read-Host "Press Enter to close" | Out-Null
     }
 }

@@ -28,13 +28,11 @@ BUILD = os.path.join(ROOT, "build")
 VERS = ("86", "98", "nc")
 ok = True
 
-
 def say(tag, msg):
     global ok
     if tag == "FAIL":
         ok = False
     print("[%s] %s" % (tag, msg))
-
 
 if not os.path.isdir(BUILD):
     say("FAIL", "找不到 %s，请先在输入法里执行一次「重新部署」再跑本脚本。" % BUILD)
@@ -87,9 +85,6 @@ for v in VERS:
                     "此时万能 Z 会退化为全表扫描（按 z 明显卡顿），索引也可能指向错位的词条。"
                     "请跑 tools/gen_fuzzy_idx.py 重建后再验一次。" % v)
 
-# 4. 拼音这一套三件：根目录薄壳 + 子目录数据本体 + 依赖方案，名字必须互相对得上
-#    任何一处 name 带目录分隔符都会让 Windows 版 librime 写不出 prism.bin，
-#    进而让依赖任务失败、部署中断（症状：只编出 86，98/新世纪 全无）。
 def read_name(path):
     if not os.path.exists(path):
         return None
@@ -138,14 +133,7 @@ for v in VERS:
             "keke_wubi_%s.schema.yaml 已挂上依赖与词典名" % v
             if good else "keke_wubi_%s.schema.yaml 的 dependencies 或 keke_wubi_pinyin 段没指向新名字" % v)
 
-# 4b. 拼音前缀补全的闸门（三处必须同时成立）：
-#     ① recognizer/patterns 里有 keke_pinyin -> ^z[a-z]{2,}$；
-#     ② 拼音翻译器挂着 tags: [keke_pinyin]（只接被打了这个标签的段）；
-#     ③ 拼音翻译器 enable_completion: true（否则只认全拼，zwom 永远空）。
-#     漏了 ①或②：单打一个 z 就会把 24.3 万条拼音整库展开、挤掉万能Z的反查结果；
-#     漏了 ③：zwom 这类前缀依旧打不出词（就是当初那个毛病）。
 PATTERN = '"^z[a-z]{2,}$"'
-
 
 def section(body, key):
     """取某个顶层键下面的整段内容（顶层键按「行首顶格 + 结尾冒号」识别）。"""
@@ -157,7 +145,6 @@ def section(body, key):
         if inside:
             out.append(line)
     return "\n".join(out)
-
 
 for v in VERS:
     sc = os.path.join(ROOT, "keke_wubi_%s.schema.yaml" % v)
@@ -180,8 +167,6 @@ for v in VERS:
             miss.append("拼音翻译器 enable_completion 不是 true")
         say("FAIL", "keke_wubi_%s.schema.yaml 拼音前缀补全出问题：%s" % (v, "；".join(miss)))
 
-# 5. 词库卫生：字段首尾多余空格、空白词条（会变成看不见的候选）
-#    与 tools/clean_dicts.py --check 同源，这里只做快速版，覆盖会被编译的那几本。
 WEIRD = " \t\u3000\u00a0\u200b"
 dirty = []
 for v in VERS:

@@ -18,7 +18,6 @@ echo "        可可五笔 Rime - MacOS全自动更新工具"
 echo "=============================================="
 echo ""
 
-# ====================== 路径配置 ======================
 RIMENEW="${KEKE_RIME_DIR:-$HOME/Library/Rime}"      # KEKE_RIME_DIR 仅用于调试
 ZIP_TEMP="${TMPDIR:-/tmp}/KeKeWubi.zip"
 TMP_DIR="${TMPDIR:-/tmp}/tmp_keke"
@@ -28,7 +27,6 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$(dirname "$RIMENEW")/Rime-backup-$STAMP"
 EXPECT_SHA="${KEKE_SHA256:-${1:-}}"
 
-# curl 统一参数：强制 https、TLS 1.2 起、失败重试；绝不用 --insecure
 CURL_OPTS=(-fsSL --proto '=https' --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "$UA")
 
 REQUIRED_FILES=(
@@ -62,7 +60,6 @@ die() {
   exit 1
 }
 
-# ====================== 备份提醒 ======================
 echo "重要提醒！更新会替换 Rime 目录全部旧配置文件"
 echo ""
 echo " ⚠️ 若修改了鼠须管「用户文件夹」位置，更新完成后需要手动把文件复制到自定义目录！"
@@ -78,7 +75,6 @@ echo ""
 echo "已确认，开始执行更新流程..."
 echo ""
 
-# ====================== 双下载源（同一个zip文件） ======================
 ZIP_GITHUB="https://github.com/KeKeWubi/Rime-KeKeWubi/archive/refs/heads/main.zip"
 ZIP_OFFICIAL="https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
@@ -103,7 +99,6 @@ else
     echo "   GitHub下载成功"
 fi
 
-# ====================== 压缩包校验 ======================
 echo ""
 echo "3. 校验压缩包（SHA-256 / 完整性 / 内容白名单）"
 
@@ -113,7 +108,6 @@ ZSIZE=$(stat -f%z "$ZIP_TEMP" 2>/dev/null || stat -c%s "$ZIP_TEMP" 2>/dev/null)
 
 GOT_SHA="$(sha256_of "$ZIP_TEMP")"
 if [ -z "$EXPECT_SHA" ]; then
-    # 站点若发布了同名 .sha256 就用它；没有则留空，转人工比对
     if curl "${CURL_OPTS[@]}" --max-time 20 -o "${TMPDIR:-/tmp}/keke.sha256" "${USED_URL}.sha256" 2>/dev/null; then
         EXPECT_SHA="$(awk '{print $1}' "${TMPDIR:-/tmp}/keke.sha256" | head -n 1)"
         echo "   已取到官方 .sha256 校验值"
@@ -156,7 +150,6 @@ if find "$SRC" -type f -print | grep -Eiq "$FORBIDDEN_RE"; then
 fi
 echo "   内容检查通过（必需文件齐全，无可执行文件）"
 
-# ====================== 备份 ======================
 echo ""
 echo "5. 备份现有配置"
 BACKUP_OK=0
@@ -181,13 +174,11 @@ else
     echo "   Rime 目录为空或不存在，跳过备份"
 fi
 
-# ====================== 清空原有Rime目录 ======================
 echo ""
 echo "6. 清空 Rime 目录（内容已备份）"
 find "$RIMENEW" -mindepth 1 -delete 2>/dev/null
 echo "   旧文件清理完成"
 
-# ====================== 复制文件到Rime ======================
 echo ""
 echo "7. 将全部配置文件复制到 Rime 根目录"
 if ! cp -a "$SRC/." "$RIMENEW/"; then
@@ -201,13 +192,11 @@ if ! cp -a "$SRC/." "$RIMENEW/"; then
     die "复制配置文件失败，更新未完成。"
 fi
 
-# ====================== 清理临时文件 ======================
 echo ""
 echo "8. 清理临时文件"
 rm -rf "$TMP_DIR" 2>/dev/null
 rm -f "$ZIP_TEMP" 2>/dev/null
 
-# ====================== 完成提示 ======================
 echo ""
 echo "=============================================="
 echo "✅ 可可五笔配置文件已部署至目录：$RIMENEW"

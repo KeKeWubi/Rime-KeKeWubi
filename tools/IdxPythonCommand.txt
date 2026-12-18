@@ -1,17 +1,43 @@
-Windows用Python做索引：
+生成 keke_fuzzy_z_86/98/nc.idx 的命令行（三种外壳各一份）
+
+【先看这里】
+下面三段分别是 cmd / bash 的语法，混用会得到
+    错误：缺少词典文件 %APPDATA%\Rime\keke_wubi_dict\...
+因为 %APPDATA% 只有 cmd.exe 会展开，PowerShell 和 bash 都把它当普通字符。
+最省事：直接双击 tools\gen_fuzzy_idx.bat，三版一次跑完，不用手敲路径。
+（gen_fuzzy_idx.py 已支持自己展开 ~ 和 %VAR%，所以下面任意写法在任意外壳里都能用。）
+
+
+一、Windows / cmd.exe
 cd /d "%APPDATA%\Rime\tools"
 python gen_fuzzy_idx.py "%APPDATA%\Rime" 86 "%APPDATA%\Rime\lua\keke_fuzzy_z_86.idx"
 python gen_fuzzy_idx.py "%APPDATA%\Rime" 98 "%APPDATA%\Rime\lua\keke_fuzzy_z_98.idx"
 python gen_fuzzy_idx.py "%APPDATA%\Rime" nc "%APPDATA%\Rime\lua\keke_fuzzy_z_nc.idx"
 
-Mac用Python做索引：
+
+二、Windows / PowerShell（%APPDATA% 不展开，用 $env:APPDATA；PowerShell 也没有 cd /d）
+cd $env:APPDATA\Rime\tools
+python .\gen_fuzzy_idx.py "$env:APPDATA\Rime" 86 "$env:APPDATA\Rime\lua\keke_fuzzy_z_86.idx"
+python .\gen_fuzzy_idx.py "$env:APPDATA\Rime" 98 "$env:APPDATA\Rime\lua\keke_fuzzy_z_98.idx"
+python .\gen_fuzzy_idx.py "$env:APPDATA\Rime" nc "$env:APPDATA\Rime\lua\keke_fuzzy_z_nc.idx"
+
+
+三、macOS
 cd ~/Library/Rime
 python3 tools/gen_fuzzy_idx.py ~/Library/Rime 86 ~/Library/Rime/lua/keke_fuzzy_z_86.idx
 python3 tools/gen_fuzzy_idx.py ~/Library/Rime 98 ~/Library/Rime/lua/keke_fuzzy_z_98.idx
 python3 tools/gen_fuzzy_idx.py ~/Library/Rime nc ~/Library/Rime/lua/keke_fuzzy_z_nc.idx
 
-Linux用Python做索引：
+
+四、Linux (ibus-rime)
 cd ~/.config/ibus/rime
 python3 tools/gen_fuzzy_idx.py ~/.config/ibus/rime 86 ~/.config/ibus/rime/lua/keke_fuzzy_z_86.idx
 python3 tools/gen_fuzzy_idx.py ~/.config/ibus/rime 98 ~/.config/ibus/rime/lua/keke_fuzzy_z_98.idx
 python3 tools/gen_fuzzy_idx.py ~/.config/ibus/rime nc ~/.config/ibus/rime/lua/keke_fuzzy_z_nc.idx
+
+
+备注
+1) 只有改过 keke_wubi_dict\keke_wubi_<ver>_{common,system,rare}.dict.yaml 才需要重跑；
+   改 lua、改拼音词典、改 global_symbols 都不需要（只要“重新部署”）。
+2) 生成的 sig 必须和这三本词典的文件大小对得上，check_build.bat 会验这一项。
+3) 跑完到托盘右键“重新部署”，索引才会生效。

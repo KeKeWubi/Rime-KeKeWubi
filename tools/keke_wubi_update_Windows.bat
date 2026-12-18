@@ -67,7 +67,6 @@ echo.
 echo   已确认，开始更新...
 echo.
 
-rem ---------- download sources ----------
 set "ZIP_GITHUB=https://github.com/KeKeWubi/Rime-KeKeWubi/archive/refs/heads/main.zip"
 set "ZIP_OFFICIAL=https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
@@ -99,7 +98,6 @@ set "ZSIZE=0"
 for %%f in ("%ZIP_TEMP%") do set "ZSIZE=%%~zf"
 if "%ZSIZE%"=="0" goto :ERR_EMPTY
 
-rem ---------- SHA-256 (Get-FileHash; absent on old Windows -> skip) ----------
 for /f "usebackq delims=" %%h in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '%ZIP_TEMP%').Hash" 2^>nul`) do if not defined GOT set "GOT=%%h"
 if defined GOT echo      SHA-256: %GOT%
 if not defined GOT goto :HASH_SKIP
@@ -110,7 +108,6 @@ goto :ERR_HASH
 echo      SHA-256 matched the expected value
 :HASH_SKIP
 
-rem ---------- archive integrity + content whitelist ----------
 where tar >nul 2>&1
 if errorlevel 1 goto :LIST_SKIP
 tar -tf "%ZIP_TEMP%" > "%LISTF%" 2>nul
@@ -128,7 +125,6 @@ echo 3/6 解压并检查配置包
 if not exist "%TMP_DIR%" md "%TMP_DIR%" >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath '%ZIP_TEMP%' -DestinationPath '%TMP_DIR%' -Force" 2>nul
 if exist "%TMP_DIR%\Rime-KeKeWubi-main" goto :UNZIPPED
-rem PowerShell failed, retry with the tar.exe shipped since Win10 1803
 echo      PowerShell 解压未成功，改用系统 tar 重试...
 tar -xf "%ZIP_TEMP%" -C "%TMP_DIR%" 2>nul
 if not exist "%TMP_DIR%\Rime-KeKeWubi-main" goto :ERR_UNZIP
@@ -140,8 +136,6 @@ echo      解压并检查通过
 echo.
 
 echo 4/6 备份并清空 %APPDATA%\Rime
-rem This script runs from %TEMP%, so the whole Rime folder can go.
-rem ---------- backup before wiping ----------
 for /f "usebackq delims=" %%t in (`powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss" 2^>nul`) do if not defined STAMP set "STAMP=%%t"
 if not defined STAMP set "STAMP=backup"
 set "BACKUP=%APPDATA%\Rime-backup-%STAMP%"
@@ -188,7 +182,6 @@ if exist "%RIMENEW%" start "" explorer.exe "%RIMENEW%"
 endlocal
 exit /b 0
 
-rem ---------- error exits ----------
 :ERR_DOWNLOAD
 echo.
 echo 错误：下载失败，压缩包不存在或为空。
