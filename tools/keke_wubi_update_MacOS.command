@@ -18,6 +18,13 @@
 #      保留原样，官方新版另存为 同名.new 方便比对合并。
 #   5) 自拷贝运行：先把本脚本复制到临时目录再执行，避免更新时覆盖
 #      正在被读取的脚本（脚本自己就在 tools/ 里，会被一起替换）。
+#
+# 2026-12-19 追加（A 方案：改从 GitHub Release 取包）：
+#   6) SHA-256 变成必选项：下载地址改为 releases/latest/download/，
+#      官方会同时挂一个 .sha256；取不到期望值就中止，不再「打印一下继续走」。
+#      旧版在没设 KEKE_SHA256 时只是提示人工比对——而 GitHub 的
+#      archive/heads/main.zip 根本不可能有配套 .sha256（哈希每次提交都变），
+#      所以那条路实际上永远是「不校验」。
 
 # 自拷贝到临时目录再运行：更新过程会覆盖 tools/ 下的文件，
 # 直接覆盖一个正在被读取的脚本有中途错乱的风险（Windows 版也是这么做的）
@@ -40,6 +47,7 @@ RIMENEW="${KEKE_RIME_DIR:-$HOME/Library/Rime}"      # KEKE_RIME_DIR 仅用于调
 ZIP_TEMP="${TMPDIR:-/tmp}/KeKeWubi.zip"
 TMP_DIR="${TMPDIR:-/tmp}/tmp_keke"
 LIST_TMP="${TMPDIR:-/tmp}/keke_zip_list.txt"
+SHA_TMP="${TMPDIR:-/tmp}/keke.sha256"
 UA="Chrome/120.0.0.0 MacOS/14.0"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$(dirname "$RIMENEW")/Rime-backup-$STAMP"
@@ -93,7 +101,7 @@ echo ""
 echo "已确认，开始执行更新流程..."
 echo ""
 
-ZIP_GITHUB="https://github.com/KeKeWubi/Rime-KeKeWubi/archive/refs/heads/main.zip"
+ZIP_GITHUB="https://github.com/KeKeWubi/Rime-KeKeWubi/releases/latest/download/Rime-KeKeWubi-main.zip"
 ZIP_OFFICIAL="https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
 mkdir -p "$RIMENEW"
@@ -127,28 +135,40 @@ ZSIZE=$(stat -f%z "$ZIP_TEMP" 2>/dev/null || stat -c%s "$ZIP_TEMP" 2>/dev/null)
 [ "${ZSIZE:-0}" -gt 0 ] || die "压缩包为空（0 字节），下载被中断。"
 
 GOT_SHA="$(sha256_of "$ZIP_TEMP")"
+if [ -z "$GOT_SHA" ]; then
+    die "本机算不出 SHA-256（找不到 shasum / sha256sum，或调用失败），已中止（未改动任何本地文件）。" \
+        "macOS 自带 /usr/sbin/shasum，正常不会缺；请检查 PATH 里是否有 /usr/bin 与 /usr/sbin。"
+fi
+echo "   SHA-256：$GOT_SHA"
+
+# 期望值三处来源，优先级从高到低：KEKE_SHA256 环境变量 > 首个参数 > 官方 .sha256
 if [ -z "$EXPECT_SHA" ]; then
-    if curl "${CURL_OPTS[@]}" --max-time 20 -o "${TMPDIR:-/tmp}/keke.sha256" "${USED_URL}.sha256" 2>/dev/null; then
-        EXPECT_SHA="$(awk '{print $1}' "${TMPDIR:-/tmp}/keke.sha256" | head -n 1)"
-        echo "   已取到官方 .sha256 校验值"
+    rm -f "$SHA_TMP" 2>/dev/null
+    if curl "${CURL_OPTS[@]}" --retry 2 --retry-delay 1 --max-time 60 -o "$SHA_TMP" "${USED_URL}.sha256" 2>/dev/null; then
+        CAND="$(awk 'NF{print $1; exit}' "$SHA_TMP" 2>/dev/null)"
+        if printf '%s' "$CAND" | grep -Eq '^[0-9a-fA-F]{64}$'; then
+            EXPECT_SHA="$CAND"
+            echo "   已取到官方 .sha256 校验值"
+        else
+            echo "   官方 .sha256 内容不是合法的 64 位十六进制，已忽略"
+        fi
+    else
+        echo "   取不到 ${USED_URL}.sha256（网络不通，或该文件不存在）"
     fi
-    rm -f "${TMPDIR:-/tmp}/keke.sha256" 2>/dev/null
+    rm -f "$SHA_TMP" 2>/dev/null
 fi
 
-if [ -n "$GOT_SHA" ]; then
-    echo "   SHA-256：$GOT_SHA"
-    if [ -n "$EXPECT_SHA" ]; then
-        if [ "$(echo "$GOT_SHA" | tr 'A-F' 'a-f')" != "$(echo "$EXPECT_SHA" | tr 'A-F' 'a-f')" ]; then
-            die "SHA-256 不一致，压缩包可能被篡改或下载损坏，已中止（未改动任何本地文件）。" \
-                "期望：$EXPECT_SHA"$'\n'"实际：$GOT_SHA"
-        fi
-        echo "   SHA-256 与期望值一致 ✓"
-    else
-        echo "   （官网未提供 .sha256。若你在网页上看到校验值，可用 KEKE_SHA256=<值> 重跑本脚本比对）"
-    fi
-else
-    echo "   警告：本机没有 shasum/sha256sum，跳过哈希比对（完整性校验仍然继续）"
+# 必选：没拿到期望值就停下（旧版在这里只是打印一句提示然后继续往下装）
+if [ -z "$EXPECT_SHA" ]; then
+    die "没有拿到官方 SHA-256，无法校验来源，已中止（未改动任何本地文件）。" \
+        "稍后重试；或在发布页复制哈希，用 KEKE_SHA256=<64位哈希> 重跑本脚本。"
 fi
+
+if [ "$(printf '%s' "$GOT_SHA" | tr 'A-F' 'a-f')" != "$(printf '%s' "$EXPECT_SHA" | tr 'A-F' 'a-f')" ]; then
+    die "SHA-256 不一致，压缩包可能被篡改或下载损坏，已中止（未改动任何本地文件）。" \
+        "期望：$EXPECT_SHA"$'\n'"实际：$GOT_SHA"
+fi
+echo "   SHA-256 与官方值一致 ✓"
 
 unzip -t "$ZIP_TEMP" >/dev/null 2>&1 || die "压缩包完整性校验失败（unzip -t 不通过），可能已损坏。"
 

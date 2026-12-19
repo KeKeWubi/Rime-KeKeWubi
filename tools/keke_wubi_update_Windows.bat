@@ -11,6 +11,12 @@ rem  Why the TEMP relaunch: the copy sitting in Rime\tools gets
 rem  deleted and overwritten during the update, and a batch file
 rem  must never delete or rewrite itself while cmd.exe is reading it.
 rem ============================================================
+rem  2026-12-19: SHA-256 is now MANDATORY (plan A / release assets).
+rem    - archive comes from releases/latest/download/Rime-KeKeWubi-main.zip
+rem    - if KEKE_SHA256 is not set, fetch <url>.sha256 from the same release
+rem    - still no expected hash ? abort at :ERR_NOHASH, never skip silently
+rem    - the old silent skip-on-missing-hash path has been removed on purpose
+rem ============================================================
 
 set "RUNBAT=%TEMP%\keke_wubi_upd_run.bat"
 if /i "%~1"=="__KEKERUN" goto :MAIN
@@ -33,6 +39,8 @@ set "BACKUP="
 set "EXPECT=%KEKE_SHA256%"
 set "LISTF=%TEMP%\keke_zip_list.txt"
 set "GOT="
+set "USED_URL="
+set "SHA_TMP=%TEMP%\keke.sha256"
 
 if not defined APPDATA goto :NO_APPDATA
 if not exist "%RIMENEW%" md "%RIMENEW%" >nul 2>&1
@@ -69,7 +77,7 @@ echo.
 echo   已确认，开始更新...
 echo.
 
-set "ZIP_GITHUB=https://github.com/KeKeWubi/Rime-KeKeWubi/archive/refs/heads/main.zip"
+set "ZIP_GITHUB=https://github.com/KeKeWubi/Rime-KeKeWubi/releases/latest/download/Rime-KeKeWubi-main.zip"
 set "ZIP_OFFICIAL=https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
 echo 1/7 清理系统缓存里的旧临时文件
@@ -81,6 +89,7 @@ echo 2/7 下载配置包（优先 GitHub）
 curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%ZIP_GITHUB%"
 if errorlevel 1 goto :TRY_BACKUP
 if not exist "%ZIP_TEMP%" goto :TRY_BACKUP
+set "USED_URL=%ZIP_GITHUB%"
 echo      GitHub 下载成功
 goto :CHECK_ZIP
 
@@ -92,6 +101,7 @@ if not exist "%ZIP_TEMP%" goto :ERR_DOWNLOAD
 for %%f in ("%ZIP_TEMP%") do if %%~zf gtr 0 goto :BACKUP_OK
 goto :ERR_DOWNLOAD
 :BACKUP_OK
+set "USED_URL=%ZIP_OFFICIAL%"
 echo      官网通道下载成功
 
 :CHECK_ZIP
@@ -101,14 +111,23 @@ for %%f in ("%ZIP_TEMP%") do set "ZSIZE=%%~zf"
 if "%ZSIZE%"=="0" goto :ERR_EMPTY
 
 for /f "usebackq delims=" %%h in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '%ZIP_TEMP%').Hash" 2^>nul`) do if not defined GOT set "GOT=%%h"
-if defined GOT echo      SHA-256: %GOT%
-if not defined GOT goto :HASH_SKIP
-if "%EXPECT%"=="" goto :HASH_SKIP
+if not defined GOT goto :ERR_NOHASH
+echo      SHA-256: %GOT%
+if not "%EXPECT%"=="" goto :HASH_CMP
+rem no KEKE_SHA256 given: fetch the .sha256 published next to the archive
+if "%USED_URL%"=="" goto :ERR_NOHASH_NOURL
+del /f /q "%SHA_TMP%" >nul 2>&1
+curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --retry-delay 1 --max-time 60 -A "%UA%" -o "%SHA_TMP%" "%USED_URL%.sha256" >nul 2>&1
+if errorlevel 1 goto :ERR_NOHASH_CURL
+if not exist "%SHA_TMP%" goto :ERR_NOHASH_CURL
+for /f "usebackq tokens=1" %%h in ("%SHA_TMP%") do if not defined EXPECT set "EXPECT=%%h"
+del /f /q "%SHA_TMP%" >nul 2>&1
+if "%EXPECT%"=="" goto :ERR_NOHASH_EMPTY
+:HASH_CMP
 if /i "%GOT%"=="%EXPECT%" goto :HASH_GOOD
 goto :ERR_HASH
 :HASH_GOOD
 echo      SHA-256 matched the expected value
-:HASH_SKIP
 
 where tar >nul 2>&1
 if errorlevel 1 goto :LIST_SKIP
@@ -262,6 +281,34 @@ goto :FAIL
 echo      Copy failed, rolling back from backup...
 rd /s /q "%RIMENEW%" 2>nul
 if exist "%BACKUP%" robocopy "%BACKUP%" "%RIMENEW%" /e /nfl /ndl /njh /njs /r:1 /w:1 >nul
+goto :FAIL
+:ERR_NOHASH
+echo.
+echo      Cannot compute SHA-256 of the archive (PowerShell Get-FileHash failed).
+echo      Aborted for safety, nothing changed.
+goto :FAIL
+
+:ERR_NOHASH_NOURL
+echo.
+echo      Internal error: no download URL was recorded, cannot fetch the checksum.
+echo      Please report this. Nothing changed.
+goto :FAIL
+
+:ERR_NOHASH_CURL
+echo.
+echo      Could not download the checksum file:
+echo          %USED_URL%.sha256
+echo      Network blocked, or the release asset is missing.
+echo      Nothing changed. Retry later, or pass the hash from the release page:
+echo          set KEKE_SHA256=the64charhexfromthereleasepage
+echo          (then run this script again in the same window)
+goto :FAIL
+
+:ERR_NOHASH_EMPTY
+echo.
+echo      The checksum file was downloaded but contains no usable hash:
+echo          %USED_URL%.sha256
+echo      Nothing changed. Retry later, or pass KEKE_SHA256 manually.
 goto :FAIL
 
 :NO_APPDATA
