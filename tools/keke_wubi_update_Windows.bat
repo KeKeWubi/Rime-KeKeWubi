@@ -50,13 +50,13 @@ echo   可可五笔 Rime - Windows 全自动更新工具
 echo ==============================================================
 echo.
 echo   依次做 7 步：
-echo     1. 下载最新配置包（GitHub 失败自动换官网）
-echo     2. 校验 SHA-256、压缩包完整性、内容白名单，不对就中止
-echo     3. 解压到系统缓存，检查必需文件
-echo     4. 旧目录整个备份到 %APPDATA%\Rime-backup-时间
+echo     1. 清理上次残留的临时文件
+echo     2. 下载配置包（GitHub 失败自动换官网）
+echo     3. 校验并解压配置包，检查必需文件
+echo     4. 把旧目录整个备份到 %APPDATA%\Rime-backup-时间
 echo     5. 保留个人数据，主配置用新版覆盖
 echo     6. 清空 %APPDATA%\Rime，复制新配置
-echo     7. 清理临时文件，打开目录
+echo     7. 清理临时文件
 echo.
 echo   装完还要你自己做：右键小狼毫托盘 → 重新部署
 echo.
@@ -233,8 +233,6 @@ echo     2. 右键任务栏的小狼毫托盘图标，选「重新部署」，等它跑完再打字
 echo.
 echo   如果你把「用户文件夹」改到了别的位置，请把上面这个目录里的
 echo   全部文件手动复制到你自定义的目录，再执行重新部署。
-echo.
-echo   本脚本已随新包一起更新，位置：tools\keke_wubi_update_Windows.bat
 echo.
 if defined BACKUP if exist "%BACKUP%" echo   旧配置已备份：%BACKUP%
 echo   个人词库与自定义补丁已在更新时保留，不需要再去备份里捞。
