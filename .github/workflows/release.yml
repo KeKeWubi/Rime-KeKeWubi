@@ -1,0 +1,88 @@
+name: 打包发布包 + SHA-256
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要补挂资产的 tag（例如 v1.0.0.9）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      ASSET: Rime-KeKeWubi-main.zip
+    steps:
+      - name: 显示本次目标
+        run: |
+          echo "tag = $TAG  asset = $ASSET"
+
+      - name: 取出该 tag 的源码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 1
+
+      - name: 打成顶层目录固定的 zip
+        run: |
+          set -euo pipefail
+          mkdir -p build/pkg/Rime-KeKeWubi-main dist
+          rsync -a \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude 'build' \
+            --exclude 'dist' \
+            ./ build/pkg/Rime-KeKeWubi-main/
+          ( cd build/pkg && zip -r -X -q "$GITHUB_WORKSPACE/dist/$ASSET" Rime-KeKeWubi-main )
+          ls -lh "dist/$ASSET"
+
+      - name: 自检（完整性 / 必需文件 / 禁可执行文件）
+        run: |
+          set -euo pipefail
+          cd dist
+          unzip -t "$ASSET" > /dev/null
+          unzip -Z1 "$ASSET" > /tmp/names.txt
+          for f in \
+            keke_wubi_86.schema.yaml \
+            keke_wubi_98.schema.yaml \
+            keke_wubi_nc.schema.yaml \
+            keke_wubi_dict/keke_wubi_86_common.dict.yaml \
+            keke_wubi_dict/keke_wubi_86_system.dict.yaml \
+            keke_wubi_dict/keke_wubi_86_user.dict.yaml \
+            lua/keke_wubi_shift_modes.lua
+          do
+            grep -qx "Rime-KeKeWubi-main/$f" /tmp/names.txt || { echo "缺少必需文件：$f"; exit 1; }
+          done
+          if grep -Eiq '\.(exe|dll|scr|com|msi|vbs|js|hta|lnk|jar|cpl|reg)$' /tmp/names.txt; then
+            echo "包里出现可执行文件，拒绝发布"; grep -Ei '\.(exe|dll|scr|com|msi|vbs|js|hta|lnk|jar|cpl|reg)$' /tmp/names.txt | head; exit 1
+          fi
+          echo "顶层目录：$(head -1 /tmp/names.txt)"
+          echo "文件数：$(wc -l < /tmp/names.txt)"
+
+      - name: 生成 SHA-256
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum "$ASSET" > "$ASSET.sha256"
+          echo "---- 校验文件内容 ----"
+          cat "$ASSET.sha256"
+
+      - name: 挂到 release 上
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" \
+            "dist/$ASSET" \
+            "dist/$ASSET.sha256" \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
+          echo "已上传："
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | "\(.name)  \(.size) 字节  digest=\(.digest // "无")"'
