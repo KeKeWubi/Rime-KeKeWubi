@@ -221,7 +221,7 @@ local function get_expanded_codes(code_str)
   for i = 1, #code_str do
     if str_sub(code_str, i, i) == "z" then table_insert(pos_list, i) end
   end
-  if #pos_list > 3 then return {} end
+  if #pos_list > 4 then return {} end
   local results = {}
   expand_z(pos_list, 1, code_str, results)
   return results
