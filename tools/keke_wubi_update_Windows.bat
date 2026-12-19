@@ -41,22 +41,24 @@ echo ==============================================================
 echo   可可五笔 Rime - Windows 全自动更新工具
 echo ==============================================================
 echo.
-echo   接下来会依次做 6 步：
+echo   接下来会依次做 7 步：
 echo     1. 从 GitHub 下载最新配置包（失败就自动换官网备用通道）
 echo     2. 检查压缩包（SHA-256、完整性、内容白名单），不对就中止
 echo     3. 解压到系统缓存目录，并检查必需文件是否齐全
-echo     4. 备份旧配置，然后清空 %APPDATA%\Rime
-echo     5. 把新配置复制进 %APPDATA%\Rime
-echo     6. 清掉临时文件，然后打开这个文件夹
+echo     4. 把整个旧目录备份到 %APPDATA%\Rime-backup-时间
+echo     5. 保留个人词库 *_user.dict.yaml 和自定义补丁 *.custom.yaml
+echo     6. 清空 %APPDATA%\Rime，把新配置复制进去
+echo     7. 清掉临时文件，然后打开这个文件夹
 echo   最后一步要你自己做：右键小狼毫托盘图标，选「重新部署」才会生效。
 echo.
 echo   两件必须先知道的事：
-echo     A. 第 4 步会把旧配置替换掉，个人词库也在其中，三个版本分别是
+echo     A. 第 5 步会自动把下面三个个人词库原样带进新目录，不会被覆盖：
 echo        keke_wubi_dict\keke_wubi_86_user.dict.yaml
 echo        keke_wubi_dict\keke_wubi_98_user.dict.yaml
 echo        keke_wubi_dict\keke_wubi_nc_user.dict.yaml
-echo        本脚本会先把整个目录备份到 %APPDATA%\Rime-backup-时间 再动手，
-echo        备份里就有这三个文件；更新完想还原，把备份内容复制回去即可。
+echo        根目录的 *.custom.yaml 同样处理：跟新版一样的直接用新版，
+echo        你改过的就保留你的版本，新版另存为 原名.new 供你比对合并。
+echo        另外第 4 步还会把整个旧目录备份到 %APPDATA%\Rime-backup-时间。
 echo     B. 如果你改过「用户文件夹」的位置，本脚本只会更新
 echo        %APPDATA%\Rime 这一个目录，装完还要把文件手动复制到你自定义的地方。
 echo.
@@ -70,12 +72,12 @@ echo.
 set "ZIP_GITHUB=https://github.com/KeKeWubi/Rime-KeKeWubi/archive/refs/heads/main.zip"
 set "ZIP_OFFICIAL=https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
-echo 1/6 清理系统缓存里的旧临时文件
+echo 1/7 清理系统缓存里的旧临时文件
 rmdir /s /q "%TMP_DIR%" 2>nul
 del /f /q "%ZIP_TEMP%" 2>nul
 echo.
 
-echo 2/6 下载配置包（优先 GitHub）
+echo 2/7 下载配置包（优先 GitHub）
 curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%ZIP_GITHUB%"
 if errorlevel 1 goto :TRY_BACKUP
 if not exist "%ZIP_TEMP%" goto :TRY_BACKUP
@@ -121,7 +123,7 @@ echo      archive content check passed
 :LIST_SKIP
 echo.
 
-echo 3/6 解压并检查配置包
+echo 3/7 解压并检查配置包
 if not exist "%TMP_DIR%" md "%TMP_DIR%" >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath '%ZIP_TEMP%' -DestinationPath '%TMP_DIR%' -Force" 2>nul
 if exist "%TMP_DIR%\Rime-KeKeWubi-main" goto :UNZIPPED
@@ -135,7 +137,7 @@ if not exist "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict\keke_wubi_86_common.di
 echo      解压并检查通过
 echo.
 
-echo 4/6 备份并清空 %APPDATA%\Rime
+echo 4/7 备份整个旧目录
 for /f "usebackq delims=" %%t in (`powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss" 2^>nul`) do if not defined STAMP set "STAMP=%%t"
 if not defined STAMP set "STAMP=backup"
 set "BACKUP=%APPDATA%\Rime-backup-%STAMP%"
@@ -146,18 +148,51 @@ if errorlevel 8 goto :ERR_BACKUP
 if not exist "%BACKUP%" goto :ERR_BACKUP
 echo      已备份到：%BACKUP%
 :BACKUP_SKIP
+echo.
+
+echo 5/7 保留个人词库与自定义补丁
+if not exist "%TMP_DIR%\upstream" md "%TMP_DIR%\upstream" >nul 2>&1
+if not exist "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict" md "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict" >nul 2>&1
+for %%v in (86 98 nc) do (
+  if exist "%RIMENEW%\keke_wubi_dict\keke_wubi_%%v_user.dict.yaml" (
+    copy /y "%RIMENEW%\keke_wubi_dict\keke_wubi_%%v_user.dict.yaml" "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict\keke_wubi_%%v_user.dict.yaml" >nul
+    echo       保留 keke_wubi_%%v_user.dict.yaml
+  )
+)
+for %%f in ("%RIMENEW%\*.custom.yaml") do if exist "%%~ff" (
+  if exist "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" (
+    fc /b "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul 2>&1
+    if errorlevel 1 (
+      copy /y "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" "%TMP_DIR%\upstream\%%~nxf" >nul
+      copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
+      echo       保留 %%~nxf ，你改过的版本，新版另存为 %%~nxf.new
+    ) else (
+      echo       %%~nxf 与新版一致，直接用新版
+    )
+  ) else (
+    copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
+    echo       保留 %%~nxf
+  )
+)
+echo.
 
 attrib -h -s -r "%RIMENEW%\*.*" >nul 2>&1
 for /d %%d in ("%RIMENEW%\*") do rmdir /s /q "%%~fd" 2>nul
 for %%f in ("%RIMENEW%\*") do del /f /q /a "%%~ff" 2>nul
 echo      旧文件清理完成
 echo.
-echo 5/6 复制到 %APPDATA%\Rime
+echo 6/7 清空旧目录并把新配置复制进去
 xcopy "%TMP_DIR%\Rime-KeKeWubi-main\*" "%RIMENEW%" /e /h /y /r
 if errorlevel 1 goto :ERR_COPY
+if exist "%TMP_DIR%\upstream\*.custom.yaml" (
+  for %%f in ("%TMP_DIR%\upstream\*.custom.yaml") do if exist "%%~ff" copy /y "%%~ff" "%RIMENEW%\%%~nxf.new" >nul
+  echo.
+  echo      注意：你改过的 *.custom.yaml 保留原样，新版补丁已另存为 同名.new
+  echo      想换成新版，就对比合并后删掉原来的文件、把 .new 改回原名，再重新部署
+)
 echo.
 
-echo 6/6 清理临时文件
+echo 7/7 清理临时文件
 rmdir /s /q "%TMP_DIR%" 2>nul
 del /f /q "%ZIP_TEMP%" 2>nul
 echo.
@@ -176,6 +211,7 @@ echo.
 echo   本脚本已随新包一起更新，位置：tools\keke_wubi_update_Windows.bat
 echo.
 if defined BACKUP if exist "%BACKUP%" echo   旧配置已备份：%BACKUP%
+echo   个人词库与自定义补丁已在更新时保留，不需要再去备份里捞。
 del /f /q "%LISTF%" >nul 2>&1
 pause
 if exist "%RIMENEW%" start "" explorer.exe "%RIMENEW%"

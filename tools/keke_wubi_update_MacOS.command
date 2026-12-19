@@ -11,6 +11,24 @@
 #        · 内容白名单：必需文件必须在、禁止出现 exe/dll/scr 等可执行文件
 #   3) 备份：以前「先删光再解压」，一旦解压失败旧配置就没了。现在
 #        下载 → 校验 → 解压到临时目录 → **备份** → 清空 → 复制 → 失败自动回滚。
+#
+# 2026-12-19 追加：
+#   4) 保留个人数据：清空前把 keke_wubi_dict/*_user.dict.yaml 和根目录的
+#      *.custom.yaml 先搬进新包，更新后不会被冲掉；你改过的 .custom.yaml
+#      保留原样，官方新版另存为 同名.new 方便比对合并。
+#   5) 自拷贝运行：先把本脚本复制到临时目录再执行，避免更新时覆盖
+#      正在被读取的脚本（脚本自己就在 tools/ 里，会被一起替换）。
+
+# 自拷贝到临时目录再运行：更新过程会覆盖 tools/ 下的文件，
+# 直接覆盖一个正在被读取的脚本有中途错乱的风险（Windows 版也是这么做的）
+if [ -z "${KEKE_SELFCOPY:-}" ] && [ -f "$0" ]; then
+    SELF_COPY="${TMPDIR:-/tmp}/keke_wubi_update_$$.command"
+    if cp -f "$0" "$SELF_COPY" 2>/dev/null; then
+        chmod +x "$SELF_COPY" 2>/dev/null
+        export KEKE_SELFCOPY=1
+        exec bash "$SELF_COPY"
+    fi
+fi
 
 clear
 echo "=============================================="
@@ -64,8 +82,8 @@ echo "重要提醒！更新会替换 Rime 目录全部旧配置文件"
 echo ""
 echo " ⚠️ 若修改了鼠须管「用户文件夹」位置，更新完成后需要手动把文件复制到自定义目录！"
 echo ""
-echo " ⚠️ 个人词库文件（如 keke_wubi_86_user.dict.yaml）会被一起替换，"
-echo "     本脚本会自动备份到：$BACKUP"
+echo " ✅ 个人词库（*_user.dict.yaml）和 *.custom.yaml 会自动保留，不会被清掉"
+echo "     另外整目录仍会备份到：$BACKUP"
 echo ""
 echo " ⚠️ 下载并校验通过后才会清空旧文件；失败可回滚。"
 echo ""
@@ -84,6 +102,8 @@ echo "1. 清理系统缓存旧临时文件"
 rm -rf "$TMP_DIR" 2>/dev/null
 rm -f "$ZIP_TEMP" 2>/dev/null
 rm -f "$LIST_TMP" 2>/dev/null
+# TMPDIR 被改过（或指向不存在的目录）时自动建出来，后面的下载/解压都靠它
+mkdir -p "$TMP_DIR" "${TMPDIR:-/tmp}" 2>/dev/null || true
 
 echo "2. 优先从GitHub下载源码包至系统临时目录（https 证书校验开启）..."
 USED_URL="$ZIP_GITHUB"
@@ -175,12 +195,40 @@ else
 fi
 
 echo ""
-echo "6. 清空 Rime 目录（内容已备份）"
+echo "6. 保留个人词库与自定义补丁（清空前搬进新包，更新后不会被覆盖）"
+KEEP_DIR="$TMP_DIR/upstream"
+mkdir -p "$KEEP_DIR" "$SRC/keke_wubi_dict"
+for v in 86 98 nc; do
+    f="keke_wubi_dict/keke_wubi_${v}_user.dict.yaml"
+    if [ -f "$RIMENEW/$f" ]; then
+        cp -a "$RIMENEW/$f" "$SRC/$f" || die "保留个人词库失败：$f" "已中止，未改动任何本地文件。"
+        echo "   保留 $f"
+    fi
+done
+for p in "$RIMENEW"/*.custom.yaml; do
+    [ -f "$p" ] || continue
+    n="$(basename "$p")"
+    if [ -f "$SRC/$n" ]; then
+        if cmp -s "$p" "$SRC/$n"; then
+            echo "   $n 与新版一致，直接用新版"
+        else
+            cp -a "$SRC/$n" "$KEEP_DIR/$n" || die "暂存新版补丁失败：$n" "已中止，未改动任何本地文件。"
+            cp -a "$p" "$SRC/$n" || die "保留自定义补丁失败：$n" "已中止，未改动任何本地文件。"
+            echo "   保留 $n（你改过的版本），新版另存为 $n.new"
+        fi
+    else
+        cp -a "$p" "$SRC/$n" || die "保留自定义补丁失败：$n" "已中止，未改动任何本地文件。"
+        echo "   保留 $n"
+    fi
+done
+
+echo ""
+echo "7. 清空 Rime 目录（内容已备份，个人数据已搬进新包）"
 find "$RIMENEW" -mindepth 1 -delete 2>/dev/null
 echo "   旧文件清理完成"
 
 echo ""
-echo "7. 将全部配置文件复制到 Rime 根目录"
+echo "8. 将全部配置文件复制到 Rime 根目录"
 if ! cp -a "$SRC/." "$RIMENEW/"; then
     echo "   复制失败，正在从备份回滚..."
     if [ "$BACKUP_OK" = "1" ]; then
@@ -192,8 +240,18 @@ if ! cp -a "$SRC/." "$RIMENEW/"; then
     die "复制配置文件失败，更新未完成。"
 fi
 
+# 你改过的 *.custom.yaml 已保留原样，新版补丁另存为 .new，方便比对合并
+NEW_PATCHED=0
+for p in "$KEEP_DIR"/*.custom.yaml; do
+    [ -f "$p" ] || continue
+    cp -a "$p" "$RIMENEW/$(basename "$p").new" 2>/dev/null && NEW_PATCHED=$((NEW_PATCHED+1))
+done
+if [ "$NEW_PATCHED" -gt 0 ]; then
+    echo "   新版补丁已另存为 *.custom.yaml.new（比对合并后可删掉旧文件、把 .new 改回原名）"
+fi
+
 echo ""
-echo "8. 清理临时文件"
+echo "9. 清理临时文件"
 rm -rf "$TMP_DIR" 2>/dev/null
 rm -f "$ZIP_TEMP" 2>/dev/null
 
@@ -203,7 +261,8 @@ echo "✅ 可可五笔配置文件已部署至目录：$RIMENEW"
 if [ "$BACKUP_OK" = "1" ]; then
     echo ""
     echo "旧配置备份在：$BACKUP"
-    echo "需要还原时，把备份目录里的内容复制回 $RIMENEW 即可（先清空该目录）。"
+    echo "个人词库与自定义补丁已自动保留，不用再去备份里捞。"
+    echo "需要整体回退时，把备份目录里的内容复制回 $RIMENEW 即可（先清空该目录）。"
 fi
 echo ""
 echo "按回车键自动打开Rime配置文件夹"
@@ -214,4 +273,9 @@ echo "=============================================="
 echo ""
 read -r
 open "$RIMENEW" 2>/dev/null
+
+# 清掉自拷贝的临时脚本
+if [ "${KEKE_SELFCOPY:-0}" = "1" ]; then
+    rm -f "$0" 2>/dev/null
+fi
 exit 0
