@@ -1,6 +1,6 @@
 @echo off
 chcp 936 >nul 2>&1
-title å¯å¯äº”ç¬” Rime - Windows å…¨è‡ªåŠ¨æ›´æ–°å·¥å…·
+title ¿É¿ÉÎå±Ê Rime - Windows È«×Ô¶¯¸üÐÂ¹¤¾ß
 
 rem ============================================================
 rem  Keke Wubi Rime - Windows auto updater
@@ -38,57 +38,57 @@ if not defined APPDATA goto :NO_APPDATA
 if not exist "%RIMENEW%" md "%RIMENEW%" >nul 2>&1
 
 echo ==============================================================
-echo   å¯å¯äº”ç¬” Rime - Windows å…¨è‡ªåŠ¨æ›´æ–°å·¥å…·
+echo   ¿É¿ÉÎå±Ê Rime - Windows È«×Ô¶¯¸üÐÂ¹¤¾ß
 echo ==============================================================
 echo.
-echo   æŽ¥ä¸‹æ¥ä¼šä¾æ¬¡åš 7 æ­¥ï¼š
-echo     1. ä»Ž GitHub ä¸‹è½½æœ€æ–°é…ç½®åŒ…ï¼ˆå¤±è´¥å°±è‡ªåŠ¨æ¢å®˜ç½‘å¤‡ç”¨é€šé“ï¼‰
-echo     2. æ£€æŸ¥åŽ‹ç¼©åŒ…ï¼ˆSHA-256ã€å®Œæ•´æ€§ã€å†…å®¹ç™½åå•ï¼‰ï¼Œä¸å¯¹å°±ä¸­æ­¢
-echo     3. è§£åŽ‹åˆ°ç³»ç»Ÿç¼“å­˜ç›®å½•ï¼Œå¹¶æ£€æŸ¥å¿…éœ€æ–‡ä»¶æ˜¯å¦é½å…¨
-echo     4. æŠŠæ•´ä¸ªæ—§ç›®å½•å¤‡ä»½åˆ° %APPDATA%\Rime-backup-æ—¶é—´
-echo     5. ä¿ç•™ä¸ªäººè¯åº“ *_user.dict.yaml å’Œè‡ªå®šä¹‰è¡¥ä¸ *.custom.yaml
-echo     6. æ¸…ç©º %APPDATA%\Rimeï¼ŒæŠŠæ–°é…ç½®å¤åˆ¶è¿›åŽ»
-echo     7. æ¸…æŽ‰ä¸´æ—¶æ–‡ä»¶ï¼Œç„¶åŽæ‰“å¼€è¿™ä¸ªæ–‡ä»¶å¤¹
-echo   æœ€åŽä¸€æ­¥è¦ä½ è‡ªå·±åšï¼šå³é”®å°ç‹¼æ¯«æ‰˜ç›˜å›¾æ ‡ï¼Œé€‰ã€Œé‡æ–°éƒ¨ç½²ã€æ‰ä¼šç”Ÿæ•ˆã€‚
+echo   ½ÓÏÂÀ´»áÒÀ´Î×ö 7 ²½£º
+echo     1. ´Ó GitHub ÏÂÔØ×îÐÂÅäÖÃ°ü£¨Ê§°Ü¾Í×Ô¶¯»»¹ÙÍø±¸ÓÃÍ¨µÀ£©
+echo     2. ¼ì²éÑ¹Ëõ°ü£¨SHA-256¡¢ÍêÕûÐÔ¡¢ÄÚÈÝ°×Ãûµ¥£©£¬²»¶Ô¾ÍÖÐÖ¹
+echo     3. ½âÑ¹µ½ÏµÍ³»º´æÄ¿Â¼£¬²¢¼ì²é±ØÐèÎÄ¼þÊÇ·ñÆëÈ«
+echo     4. °ÑÕû¸ö¾ÉÄ¿Â¼±¸·Ýµ½ %APPDATA%\Rime-backup-Ê±¼ä
+echo     5. ±£Áô¸öÈË´Ê¿â *_user.dict.yaml ºÍ×Ô¶¨Òå²¹¶¡ *.custom.yaml
+echo     6. Çå¿Õ %APPDATA%\Rime£¬°ÑÐÂÅäÖÃ¸´ÖÆ½øÈ¥
+echo     7. ÇåµôÁÙÊ±ÎÄ¼þ£¬È»ºó´ò¿ªÕâ¸öÎÄ¼þ¼Ð
+echo   ×îºóÒ»²½ÒªÄã×Ô¼º×ö£ºÓÒ¼üÐ¡ÀÇºÁÍÐÅÌÍ¼±ê£¬Ñ¡¡¸ÖØÐÂ²¿Êð¡¹²Å»áÉúÐ§¡£
 echo.
-echo   ä¸¤ä»¶å¿…é¡»å…ˆçŸ¥é“çš„äº‹ï¼š
-echo     A. ç¬¬ 5 æ­¥ä¼šè‡ªåŠ¨æŠŠä¸ªäººè¯åº“åŽŸæ ·å¸¦è¿›æ–°ç›®å½•ï¼Œä¸ä¼šè¢«è¦†ç›–ï¼š
-echo        æ ¹ç›®å½•çš„ *.custom.yaml æ”¹è¿‡çš„å°±ä¿ç•™ï¼Œæ–°ç‰ˆå¦å­˜ä¸º åŽŸå.new ä¾›ä½ æ¯”å¯¹åˆå¹¶ã€‚
-echo        å¦å¤–ç¬¬ 4 æ­¥è¿˜ä¼šæŠŠæ•´ä¸ªæ—§ç›®å½•å¤‡ä»½åˆ° %APPDATA%\Rime-backup-æ—¶é—´ã€‚
-echo     B. å¦‚æžœä½ æ”¹è¿‡ã€Œç”¨æˆ·æ–‡ä»¶å¤¹ã€çš„ä½ç½®ï¼Œæœ¬è„šæœ¬åªä¼šæ›´æ–°
-echo        %APPDATA%\Rime è¿™ä¸€ä¸ªç›®å½•ï¼Œè£…å®Œè¿˜è¦æŠŠæ–‡ä»¶æ‰‹åŠ¨å¤åˆ¶åˆ°ä½ è‡ªå®šä¹‰çš„åœ°æ–¹ã€‚
+echo   Á½¼þ±ØÐëÏÈÖªµÀµÄÊÂ£º
+echo     A. µÚ 5 ²½»á×Ô¶¯°Ñ¸öÈË´Ê¿âÔ­Ñù´ø½øÐÂÄ¿Â¼£¬²»»á±»¸²¸Ç£º
+echo        ¸ùÄ¿Â¼µÄ *.custom.yaml ¸Ä¹ýµÄ¾Í±£Áô£¬ÐÂ°æÁí´æÎª Ô­Ãû.new ¹©Äã±È¶ÔºÏ²¢¡£
+echo        ÁíÍâµÚ 4 ²½»¹»á°ÑÕû¸ö¾ÉÄ¿Â¼±¸·Ýµ½ %APPDATA%\Rime-backup-Ê±¼ä¡£
+echo     B. Èç¹ûÄã¸Ä¹ý¡¸ÓÃ»§ÎÄ¼þ¼Ð¡¹µÄÎ»ÖÃ£¬±¾½Å±¾Ö»»á¸üÐÂ
+echo        %APPDATA%\Rime ÕâÒ»¸öÄ¿Â¼£¬×°Íê»¹Òª°ÑÎÄ¼þÊÖ¶¯¸´ÖÆµ½Äã×Ô¶¨ÒåµÄµØ·½¡£
 echo.
-echo   å‡†å¤‡å¥½äº†å°±æŒ‰ä»»æ„é”®å¼€å§‹ï¼›çŽ°åœ¨ç›´æŽ¥å…³æŽ‰çª—å£å°±æ˜¯å–æ¶ˆã€‚
+echo   ×¼±¸ºÃÁË¾Í°´ÈÎÒâ¼ü¿ªÊ¼£»ÏÖÔÚÖ±½Ó¹Øµô´°¿Ú¾ÍÊÇÈ¡Ïû¡£
 echo.
 pause >nul
 echo.
-echo   å·²ç¡®è®¤ï¼Œå¼€å§‹æ›´æ–°...
+echo   ÒÑÈ·ÈÏ£¬¿ªÊ¼¸üÐÂ...
 echo.
 
 set "ZIP_GITHUB=https://github.com/KeKeWubi/Rime-KeKeWubi/archive/refs/heads/main.zip"
 set "ZIP_OFFICIAL=https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
-echo 1/7 æ¸…ç†ç³»ç»Ÿç¼“å­˜é‡Œçš„æ—§ä¸´æ—¶æ–‡ä»¶
+echo 1/7 ÇåÀíÏµÍ³»º´æÀïµÄ¾ÉÁÙÊ±ÎÄ¼þ
 rmdir /s /q "%TMP_DIR%" 2>nul
 del /f /q "%ZIP_TEMP%" 2>nul
 echo.
 
-echo 2/7 ä¸‹è½½é…ç½®åŒ…ï¼ˆä¼˜å…ˆ GitHubï¼‰
+echo 2/7 ÏÂÔØÅäÖÃ°ü£¨ÓÅÏÈ GitHub£©
 curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%ZIP_GITHUB%"
 if errorlevel 1 goto :TRY_BACKUP
 if not exist "%ZIP_TEMP%" goto :TRY_BACKUP
-echo      GitHub ä¸‹è½½æˆåŠŸ
+echo      GitHub ÏÂÔØ³É¹¦
 goto :CHECK_ZIP
 
 :TRY_BACKUP
-echo      è­¦å‘Šï¼šGitHub ä¸‹è½½å¤±è´¥ï¼Œè‡ªåŠ¨åˆ‡æ¢å¯å¯äº”ç¬”å®˜ç½‘å¤‡ç”¨é€šé“...
+echo      ¾¯¸æ£ºGitHub ÏÂÔØÊ§°Ü£¬×Ô¶¯ÇÐ»»¿É¿ÉÎå±Ê¹ÙÍø±¸ÓÃÍ¨µÀ...
 del /f /q "%ZIP_TEMP%" 2>nul
 curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%ZIP_OFFICIAL%"
 if not exist "%ZIP_TEMP%" goto :ERR_DOWNLOAD
 for %%f in ("%ZIP_TEMP%") do if %%~zf gtr 0 goto :BACKUP_OK
 goto :ERR_DOWNLOAD
 :BACKUP_OK
-echo      å®˜ç½‘é€šé“ä¸‹è½½æˆåŠŸ
+echo      ¹ÙÍøÍ¨µÀÏÂÔØ³É¹¦
 
 :CHECK_ZIP
 if not exist "%ZIP_TEMP%" goto :ERR_DOWNLOAD
@@ -119,21 +119,21 @@ echo      archive content check passed
 :LIST_SKIP
 echo.
 
-echo 3/7 è§£åŽ‹å¹¶æ£€æŸ¥é…ç½®åŒ…
+echo 3/7 ½âÑ¹²¢¼ì²éÅäÖÃ°ü
 if not exist "%TMP_DIR%" md "%TMP_DIR%" >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath '%ZIP_TEMP%' -DestinationPath '%TMP_DIR%' -Force" 2>nul
 if exist "%TMP_DIR%\Rime-KeKeWubi-main" goto :UNZIPPED
-echo      PowerShell è§£åŽ‹æœªæˆåŠŸï¼Œæ”¹ç”¨ç³»ç»Ÿ tar é‡è¯•...
+echo      PowerShell ½âÑ¹Î´³É¹¦£¬¸ÄÓÃÏµÍ³ tar ÖØÊÔ...
 tar -xf "%ZIP_TEMP%" -C "%TMP_DIR%" 2>nul
 if not exist "%TMP_DIR%\Rime-KeKeWubi-main" goto :ERR_UNZIP
 
 :UNZIPPED
 if not exist "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_86.schema.yaml" goto :ERR_UNZIP
 if not exist "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict\keke_wubi_86_common.dict.yaml" goto :ERR_UNZIP
-echo      è§£åŽ‹å¹¶æ£€æŸ¥é€šè¿‡
+echo      ½âÑ¹²¢¼ì²éÍ¨¹ý
 echo.
 
-echo 4/7 å¤‡ä»½æ•´ä¸ªæ—§ç›®å½•
+echo 4/7 ±¸·ÝÕû¸ö¾ÉÄ¿Â¼
 for /f "usebackq delims=" %%t in (`powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss" 2^>nul`) do if not defined STAMP set "STAMP=%%t"
 if not defined STAMP set "STAMP=backup"
 set "BACKUP=%APPDATA%\Rime-backup-%STAMP%"
@@ -142,17 +142,17 @@ if errorlevel 1 goto :BACKUP_SKIP
 robocopy "%RIMENEW%" "%BACKUP%" /e /nfl /ndl /njh /njs /r:1 /w:1 >nul
 if errorlevel 8 goto :ERR_BACKUP
 if not exist "%BACKUP%" goto :ERR_BACKUP
-echo      å·²å¤‡ä»½åˆ°ï¼š%BACKUP%
+echo      ÒÑ±¸·Ýµ½£º%BACKUP%
 :BACKUP_SKIP
 echo.
 
-echo 5/7 ä¿ç•™ä¸ªäººè¯åº“ä¸Žè‡ªå®šä¹‰è¡¥ä¸
+echo 5/7 ±£Áô¸öÈË´Ê¿âÓë×Ô¶¨Òå²¹¶¡
 if not exist "%TMP_DIR%\upstream" md "%TMP_DIR%\upstream" >nul 2>&1
 if not exist "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict" md "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict" >nul 2>&1
 for %%v in (86 98 nc) do (
   if exist "%RIMENEW%\keke_wubi_dict\keke_wubi_%%v_user.dict.yaml" (
     copy /y "%RIMENEW%\keke_wubi_dict\keke_wubi_%%v_user.dict.yaml" "%TMP_DIR%\Rime-KeKeWubi-main\keke_wubi_dict\keke_wubi_%%v_user.dict.yaml" >nul
-    echo       ä¿ç•™ keke_wubi_%%v_user.dict.yaml
+    echo       ±£Áô keke_wubi_%%v_user.dict.yaml
   )
 )
 for %%f in ("%RIMENEW%\*.custom.yaml") do if exist "%%~ff" (
@@ -161,13 +161,13 @@ for %%f in ("%RIMENEW%\*.custom.yaml") do if exist "%%~ff" (
     if errorlevel 1 (
       copy /y "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" "%TMP_DIR%\upstream\%%~nxf" >nul
       copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
-      echo       ä¿ç•™ %%~nxf ï¼Œä½ æ”¹è¿‡çš„ç‰ˆæœ¬ï¼Œæ–°ç‰ˆå¦å­˜ä¸º %%~nxf.new
+      echo       ±£Áô %%~nxf £¬Äã¸Ä¹ýµÄ°æ±¾£¬ÐÂ°æÁí´æÎª %%~nxf.new
     ) else (
-      echo       %%~nxf ä¸Žæ–°ç‰ˆä¸€è‡´ï¼Œç›´æŽ¥ç”¨æ–°ç‰ˆ
+      echo       %%~nxf ÓëÐÂ°æÒ»ÖÂ£¬Ö±½ÓÓÃÐÂ°æ
     )
   ) else (
     copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
-    echo       ä¿ç•™ %%~nxf
+    echo       ±£Áô %%~nxf
   )
 )
 echo.
@@ -175,39 +175,39 @@ echo.
 attrib -h -s -r "%RIMENEW%\*.*" >nul 2>&1
 for /d %%d in ("%RIMENEW%\*") do rmdir /s /q "%%~fd" 2>nul
 for %%f in ("%RIMENEW%\*") do del /f /q /a "%%~ff" 2>nul
-echo      æ—§æ–‡ä»¶æ¸…ç†å®Œæˆ
+echo      ¾ÉÎÄ¼þÇåÀíÍê³É
 echo.
-echo 6/7 æ¸…ç©ºæ—§ç›®å½•å¹¶æŠŠæ–°é…ç½®å¤åˆ¶è¿›åŽ»
+echo 6/7 Çå¿Õ¾ÉÄ¿Â¼²¢°ÑÐÂÅäÖÃ¸´ÖÆ½øÈ¥
 xcopy "%TMP_DIR%\Rime-KeKeWubi-main\*" "%RIMENEW%" /e /h /y /r
 if errorlevel 1 goto :ERR_COPY
 if exist "%TMP_DIR%\upstream\*.custom.yaml" (
   for %%f in ("%TMP_DIR%\upstream\*.custom.yaml") do if exist "%%~ff" copy /y "%%~ff" "%RIMENEW%\%%~nxf.new" >nul
   echo.
-  echo      æ³¨æ„ï¼šä½ æ”¹è¿‡çš„ *.custom.yaml ä¿ç•™åŽŸæ ·ï¼Œæ–°ç‰ˆè¡¥ä¸å·²å¦å­˜ä¸º åŒå.new
-  echo      æƒ³æ¢æˆæ–°ç‰ˆï¼Œå°±å¯¹æ¯”åˆå¹¶åŽåˆ æŽ‰åŽŸæ¥çš„æ–‡ä»¶ã€æŠŠ .new æ”¹å›žåŽŸåï¼Œå†é‡æ–°éƒ¨ç½²
+  echo      ×¢Òâ£ºÄã¸Ä¹ýµÄ *.custom.yaml ±£ÁôÔ­Ñù£¬ÐÂ°æ²¹¶¡ÒÑÁí´æÎª Í¬Ãû.new
+  echo      Ïë»»³ÉÐÂ°æ£¬¾Í¶Ô±ÈºÏ²¢ºóÉ¾µôÔ­À´µÄÎÄ¼þ¡¢°Ñ .new ¸Ä»ØÔ­Ãû£¬ÔÙÖØÐÂ²¿Êð
 )
 echo.
 
-echo 7/7 æ¸…ç†ä¸´æ—¶æ–‡ä»¶
+echo 7/7 ÇåÀíÁÙÊ±ÎÄ¼þ
 rmdir /s /q "%TMP_DIR%" 2>nul
 del /f /q "%ZIP_TEMP%" 2>nul
 echo.
 
 echo ==============================================================
-echo   æ›´æ–°å®Œæˆï¼Œé…ç½®æ–‡ä»¶å·²ç»æ”¾åˆ° %APPDATA%\Rime
+echo   ¸üÐÂÍê³É£¬ÅäÖÃÎÄ¼þÒÑ¾­·Åµ½ %APPDATA%\Rime
 echo ==============================================================
 echo.
-echo   æŽ¥ä¸‹æ¥è¿˜è¦åšä¸¤æ­¥ï¼š
-echo     1. æŒ‰ä»»æ„é”®ï¼Œä¼šæ‰“å¼€è¿™ä¸ªæ–‡ä»¶å¤¹
-echo     2. å³é”®ä»»åŠ¡æ çš„å°ç‹¼æ¯«æ‰˜ç›˜å›¾æ ‡ï¼Œé€‰ã€Œé‡æ–°éƒ¨ç½²ã€ï¼Œç­‰å®ƒè·‘å®Œå†æ‰“å­—
+echo   ½ÓÏÂÀ´»¹Òª×öÁ½²½£º
+echo     1. °´ÈÎÒâ¼ü£¬»á´ò¿ªÕâ¸öÎÄ¼þ¼Ð
+echo     2. ÓÒ¼üÈÎÎñÀ¸µÄÐ¡ÀÇºÁÍÐÅÌÍ¼±ê£¬Ñ¡¡¸ÖØÐÂ²¿Êð¡¹£¬µÈËüÅÜÍêÔÙ´ò×Ö
 echo.
-echo   å¦‚æžœä½ æŠŠã€Œç”¨æˆ·æ–‡ä»¶å¤¹ã€æ”¹åˆ°äº†åˆ«çš„ä½ç½®ï¼Œè¯·æŠŠä¸Šé¢è¿™ä¸ªç›®å½•é‡Œçš„
-echo   å…¨éƒ¨æ–‡ä»¶æ‰‹åŠ¨å¤åˆ¶åˆ°ä½ è‡ªå®šä¹‰çš„ç›®å½•ï¼Œå†æ‰§è¡Œé‡æ–°éƒ¨ç½²ã€‚
+echo   Èç¹ûÄã°Ñ¡¸ÓÃ»§ÎÄ¼þ¼Ð¡¹¸Äµ½ÁË±ðµÄÎ»ÖÃ£¬Çë°ÑÉÏÃæÕâ¸öÄ¿Â¼ÀïµÄ
+echo   È«²¿ÎÄ¼þÊÖ¶¯¸´ÖÆµ½Äã×Ô¶¨ÒåµÄÄ¿Â¼£¬ÔÙÖ´ÐÐÖØÐÂ²¿Êð¡£
 echo.
-echo   æœ¬è„šæœ¬å·²éšæ–°åŒ…ä¸€èµ·æ›´æ–°ï¼Œä½ç½®ï¼štools\keke_wubi_update_Windows.bat
+echo   ±¾½Å±¾ÒÑËæÐÂ°üÒ»Æð¸üÐÂ£¬Î»ÖÃ£ºtools\keke_wubi_update_Windows.bat
 echo.
-if defined BACKUP if exist "%BACKUP%" echo   æ—§é…ç½®å·²å¤‡ä»½ï¼š%BACKUP%
-echo   ä¸ªäººè¯åº“ä¸Žè‡ªå®šä¹‰è¡¥ä¸å·²åœ¨æ›´æ–°æ—¶ä¿ç•™ï¼Œä¸éœ€è¦å†åŽ»å¤‡ä»½é‡Œæžã€‚
+if defined BACKUP if exist "%BACKUP%" echo   ¾ÉÅäÖÃÒÑ±¸·Ý£º%BACKUP%
+echo   ¸öÈË´Ê¿âÓë×Ô¶¨Òå²¹¶¡ÒÑÔÚ¸üÐÂÊ±±£Áô£¬²»ÐèÒªÔÙÈ¥±¸·ÝÀïÀÌ¡£
 del /f /q "%LISTF%" >nul 2>&1
 pause
 if exist "%RIMENEW%" start "" explorer.exe "%RIMENEW%"
@@ -216,22 +216,22 @@ exit /b 0
 
 :ERR_DOWNLOAD
 echo.
-echo é”™è¯¯ï¼šä¸‹è½½å¤±è´¥ï¼ŒåŽ‹ç¼©åŒ…ä¸å­˜åœ¨æˆ–ä¸ºç©ºã€‚
-echo è¯·æ£€æŸ¥ç½‘ç»œåŽé‡è¯•ï¼Œæˆ–æ‰‹åŠ¨ä¸‹è½½åŽ‹ç¼©åŒ…æ›¿æ¢ï¼š
+echo ´íÎó£ºÏÂÔØÊ§°Ü£¬Ñ¹Ëõ°ü²»´æÔÚ»òÎª¿Õ¡£
+echo Çë¼ì²éÍøÂçºóÖØÊÔ£¬»òÊÖ¶¯ÏÂÔØÑ¹Ëõ°üÌæ»»£º
 echo   https://github.com/KeKeWubi/Rime-KeKeWubi
 goto :FAIL
 
 :ERR_EMPTY
 del /f /q "%ZIP_TEMP%" 2>nul
 echo.
-echo é”™è¯¯ï¼šä¸‹è½½åˆ°çš„æ˜¯ç©ºæ–‡ä»¶ï¼Œç½‘ç»œä¸­æ–­ï¼Œè¯·é‡è¯•ã€‚
+echo ´íÎó£ºÏÂÔØµ½µÄÊÇ¿ÕÎÄ¼þ£¬ÍøÂçÖÐ¶Ï£¬ÇëÖØÊÔ¡£
 goto :FAIL
 
 :ERR_UNZIP
 del /f /q "%ZIP_TEMP%" 2>nul
 rmdir /s /q "%TMP_DIR%" 2>nul
 echo.
-echo é”™è¯¯ï¼šåŽ‹ç¼©åŒ…è§£åŽ‹å¤±è´¥ï¼Œæ–‡ä»¶å¯èƒ½å·²æŸåï¼Œè¯·é‡è¯•ã€‚
+echo ´íÎó£ºÑ¹Ëõ°ü½âÑ¹Ê§°Ü£¬ÎÄ¼þ¿ÉÄÜÒÑËð»µ£¬ÇëÖØÊÔ¡£
 goto :FAIL
 
 :ERR_HASH
@@ -261,13 +261,13 @@ if exist "%BACKUP%" robocopy "%BACKUP%" "%RIMENEW%" /e /nfl /ndl /njh /njs /r:1 
 goto :FAIL
 
 :NO_APPDATA
-echo é”™è¯¯ï¼šè¯»ä¸åˆ° APPDATA çŽ¯å¢ƒå˜é‡ï¼Œæ— æ³•ç¡®å®š Rime ç›®å½•ï¼Œè„šæœ¬é€€å‡ºã€‚
+echo ´íÎó£º¶Á²»µ½ APPDATA »·¾³±äÁ¿£¬ÎÞ·¨È·¶¨ Rime Ä¿Â¼£¬½Å±¾ÍË³ö¡£
 goto :FAIL
 
 :FAIL
 del /f /q "%LISTF%" >nul 2>&1
 echo.
-echo æœ¬æ¬¡æ›´æ–°æ²¡æœ‰å®Œæˆã€‚æŒ‰ä»»æ„é”®å…³é—­çª—å£ã€‚
+echo ±¾´Î¸üÐÂÃ»ÓÐÍê³É¡£°´ÈÎÒâ¼ü¹Ø±Õ´°¿Ú¡£
 pause >nul
 endlocal
 exit /b 1
