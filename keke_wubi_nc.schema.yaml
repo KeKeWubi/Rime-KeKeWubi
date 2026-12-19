@@ -62,7 +62,7 @@ keke_wubi_pinyin:
   enable_completion: true    #开补全才能「打前缀出词」：zwom→我/我们
   enable_sentence: false
   enable_user_dict: false
-  initial_quality: -1      #拼音候选整体沉到五笔之后
+  initial_quality: 0       #不额外加权：拼音按 translators 声明顺序，排在五笔之后、万能Z 之前
 
 speller:
   alphabet: "abcdefghijklmnopqrstuvwxyz"
