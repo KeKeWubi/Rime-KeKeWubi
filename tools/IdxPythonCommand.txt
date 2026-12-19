@@ -39,5 +39,6 @@ python3 tools/gen_fuzzy_idx.py ~/.config/ibus/rime nc ~/.config/ibus/rime/lua/ke
 备注
 1) 只有改过 keke_wubi_dict\keke_wubi_<ver>_{common,system,rare}.dict.yaml 才需要重跑；
    改 lua、改拼音词典、改 global_symbols 都不需要（只要“重新部署”）。
-2) 生成的 sig 必须和这三本词典的文件大小对得上，check_build.bat 会验这一项。
+2) sig 是把这三本词典逐字节滚动算出来的（文件长度 + 每个 4 字节小端字，末尾补 0），
+   改动任何一个字节都会变；check_build.bat / check_build.py 会重算一遍比对。
 3) 跑完到托盘右键“重新部署”，索引才会生效。

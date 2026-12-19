@@ -2,9 +2,18 @@
 """生成万能Z 紧凑二进制索引 keke_fuzzy_z_<ver>.idx
 
 格式：
-  header(20B): 'KKEZ' | ver u8 | 3B pad | n u32 | sig u32 | data_len u32 | 4B pad
-  entries: n × 8B (q u32, off u32)，按 q 升序
+  header(24B): 'KKEZ'(4B) | ver u8 | 3B pad | n u32 | sig u32 | data_len u32 | 4B pad
+  entries: n × 8B (q u32, off u32)，按 q 升序（从第 25 字节开始，Lua 侧 entry_at = 25）
   data   : 每条 (wlen u8, tier u8, word bytes)
+
+签名 sig（全字节覆盖，无采样盲区）：
+  h = 0
+  对 common / system / rare 三本词典依次：
+      h = (h * 131 + 文件字节数) & 0xFFFFFFFF
+      再按 4 字节小端无符号字逐字滚动（末尾不足 4 字节补 0）：
+      h = (h * 131 + 字) & 0xFFFFFFFF
+  h = h ^ 条目数
+  与 lua/keke_wubi_fuzzy_z.lua、tools/gen_fuzzy_idx.ps1、tools/check_build.py 三处实现逐位一致。
 """
 import sys, struct, os
 
@@ -78,9 +87,26 @@ for q, word, tier in recs:
     data.extend(wb)
     off += 2 + len(wb)
 
+MASK = 0xFFFFFFFF
+
+def update_dict_sig(h, path):
+    """全字节滚动哈希：文件字节数 + 每个 4 字节小端字（末尾不足 4 字节补 0）。
+    每个字节都参与运算，不再有"采样窗口之外的改动查不出来"的盲区。"""
+    h = (h * 131 + os.path.getsize(path)) & MASK
+    with open(path, "rb") as f:
+        buf = f.read()
+    body = len(buf) - (len(buf) % 4)
+    for (w,) in struct.iter_unpack("<I", buf[:body]):
+        h = (h * 131 + w) & MASK
+    if body != len(buf):
+        tail = buf[body:]
+        w = int.from_bytes(tail + b"\0" * (4 - len(tail)), "little")
+        h = (h * 131 + w) & MASK
+    return h
+
 sig = 0
 for tier, name in groups:
-    sig = (sig * 131 + sizes[name]) & 0xFFFFFFFF
+    sig = update_dict_sig(sig, os.path.join(RIME, name + ".dict.yaml"))
 sig = (sig ^ len(entries)) & 0xFFFFFFFF
 
 with open(OUT, "wb") as f:

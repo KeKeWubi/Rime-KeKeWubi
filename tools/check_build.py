@@ -11,9 +11,10 @@ Windows 也可以直接双击 tools/check_build.bat。
 1. build/ 里有没有三套方案的 .table.bin（五笔主词典编译成功）；
 2. build/ 里有没有 keke_wubi_pinyin.table.bin / prism / reverse
    —— 少了这个，临时拼音（按 z 打拼音）会静默失效，只写日志不报错；
-3. lua/keke_fuzzy_z_XX.idx 的签名和 keke_wubi_dict/ 下三本词库的文件大小是否对得上
-   —— 对不上说明词库改过但索引没重建，万能 Z 会退化成全表扫描（很卡），
-   这一项判定为 FAIL（不是警告）：索引失效时按 z 既慢又可能取到错位的词条；
+3. lua/keke_fuzzy_z_XX.idx 的签名和 keke_wubi_dict/ 下三本词库的**全字节**哈希是否对得上
+   （每一字节都参与运算，改动任意一个字节都会暴露，不存在采样窗口外的盲区）
+   —— 对不上说明词库改过但索引没重建，万能 Z 会静默回退为全表扫描（内存升高、按 z 变慢，不会读错位），
+   这一项判定为 FAIL（不是警告）；
 4. 拼音这一套（根目录薄壳 keke_wubi_pinyin.dict.yaml、数据本体 keke_wubi_dict/keke_wubi_global_pinyin.dict.yaml、
    依赖方案 keke_wubi_pinyin.schema.yaml）的名字是否互相对得上，且没有任何 name 带目录分隔符；
 5. 词库卫生：字段首尾多余空格、空白词条（会变成看不见的候选）；
@@ -27,6 +28,26 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build")
 VERS = ("86", "98", "nc")
 ok = True
+
+MASK = 0xFFFFFFFF
+
+def update_dict_sig(h, path):
+    """全字节滚动哈希，与 lua/keke_wubi_fuzzy_z.lua、tools/gen_fuzzy_idx.py、
+    tools/gen_fuzzy_idx.ps1 逐位一致：
+        h = (h * 131 + 文件字节数) & 0xFFFFFFFF
+        再按 4 字节小端无符号字逐字 h = (h * 131 + 字) & 0xFFFFFFFF（末尾补 0）
+    """
+    h = (h * 131 + os.path.getsize(path)) & MASK
+    with open(path, "rb") as f:
+        buf = f.read()
+    body = len(buf) - (len(buf) % 4)
+    for (w,) in struct.iter_unpack("<I", buf[:body]):
+        h = (h * 131 + w) & MASK
+    if body != len(buf):
+        tail = buf[body:]
+        w = int.from_bytes(tail + b"\0" * (4 - len(tail)), "little")
+        h = (h * 131 + w) & MASK
+    return h
 
 def say(tag, msg):
     global ok
@@ -74,7 +95,7 @@ for v in VERS:
             say("FAIL", "找不到词库 %s（索引校验无法完成）" % path)
             calc = None
             break
-        calc = (calc * 131 + os.path.getsize(path)) & 0xFFFFFFFF
+        calc = update_dict_sig(calc, path)
     if calc is None:
         continue
     calc = (calc ^ n) & 0xFFFFFFFF
@@ -82,7 +103,7 @@ for v in VERS:
         say(" OK ", "keke_fuzzy_z_%s.idx 与词库一致（%d 条）" % (v, n))
     else:
         say("FAIL", "keke_fuzzy_z_%s.idx 与词库**不一致**：词库改过但索引没重建。"
-                    "此时万能 Z 会退化为全表扫描（按 z 明显卡顿），索引也可能指向错位的词条。"
+                    "此时万能 Z 会静默回退为全表扫描（内存升高、按 z 变慢，不会读错位）。"
                     "请跑 tools/gen_fuzzy_idx.py 重建后再验一次。" % v)
 
 def read_name(path):
@@ -113,7 +134,7 @@ if os.path.exists(data):
     say(" OK " if (nm and "/" not in nm and "\\" not in nm) else "FAIL",
         "数据本体在 keke_wubi_dict/，name=%r%s" % (nm, "" if (nm and "/" not in nm) else "（name 里不能有目录分隔符）"))
 else:
-    say("FAIL", "缺 keke_wubi_dict/keke_wubi_global_pinyin.dict.yaml（24.3 万条拼音数据本体）")
+    say("FAIL", "缺 keke_wubi_dict/keke_wubi_global_pinyin.dict.yaml（约 10.3 万条拼音数据本体）")
 
 if os.path.exists(dep):
     body = open(dep, encoding="utf-8").read()
@@ -190,11 +211,11 @@ for v in VERS:
                 elif "\t".join(x.strip(WEIRD) for x in parts) != line:
                     dirty.append("%s:%d 字段首尾空格" % (os.path.basename(p), i))
 if dirty:
-    say("FAIL", "词库有 %d 处脏数据（前 3 条：%s）。跑 python tools/clean_dicts.py --fix 修复，"
-                "修完记得重建索引（三本 common/system/rare 一改，idx 签名就失效）" % (len(dirty), "；".join(dirty[:3])))
+    say("FAIL", "词库有 %d 处脏数据（前 3 条：%s）。请按提示的文件名和行号手动清理，"
+                "修完记得重建索引（三本 common/system/rare 任改一个字节，idx 签名就失效）" % (len(dirty), "；".join(dirty[:3])))
 else:
     say(" OK ", "词库无多余空格 / 空白词条")
 
 print()
-print("全部通过，可以放心用。" if ok else "有问题，按上面 FAIL/WARN 的提示处理。")
+print("全部通过，可以放心用。" if ok else "有问题，按上面 FAIL 项的提示处理。")
 sys.exit(0 if ok else 2)
