@@ -62,13 +62,55 @@ local function open_first(name, mode)
   return nil
 end
 
-local function file_size(name)
+-- 签名算法（全字节覆盖，与 tools/gen_fuzzy_idx.py、gen_fuzzy_idx.ps1、check_build.py 完全一致）：
+local SIG_CHUNK = 65536
+
+local function update_dict_sig(h, name)
   local f = open_first(name .. ".dict.yaml", "rb")
   if not f then return nil end
   local ok, sz = pcall(function() return f:seek("end") end)
+  if not ok or type(sz) ~= "number" then
+    f:close()
+    return nil
+  end
+  h = (h * 131 + sz) & 0xFFFFFFFF
+  pcall(function() f:seek("set", 0) end)
+  local carry = ""        -- 上一块剩下的 0~3 字节，接到下一块前面
+  local remain = sz
+  while remain > 0 do
+    local want = SIG_CHUNK
+    if remain < want then want = remain end
+    local okr, chunk = pcall(function() return f:read(want) end)
+    if not okr or type(chunk) ~= "string" or #chunk == 0 then break end
+    remain = remain - #chunk
+    local buf = carry .. chunk
+    local nb = #buf
+    local nfull = nb - (nb % 4)
+    local i = 1
+    local last16 = nfull - 15
+    while i <= last16 do
+      local a, b, c, d = str_unpack("<I4I4I4I4", buf, i)
+      h = (h * 131 + a) & 0xFFFFFFFF
+      h = (h * 131 + b) & 0xFFFFFFFF
+      h = (h * 131 + c) & 0xFFFFFFFF
+      h = (h * 131 + d) & 0xFFFFFFFF
+      i = i + 16
+    end
+    while i <= nfull do
+      local w = str_unpack("<I4", buf, i)
+      h = (h * 131 + w) & 0xFFFFFFFF
+      i = i + 4
+    end
+    carry = str_sub(buf, nfull + 1)
+    buf = nil
+  end
   f:close()
-  if ok then return sz end
-  return nil
+  -- 文件结尾不足 4 字节：右侧补 \0 凑成一个字（四个实现都按这个规则）
+  if #carry > 0 then
+    local w = str_unpack("<I4", carry .. str_rep("\0", 4 - #carry), 1)
+    h = (h * 131 + w) & 0xFFFFFFFF
+  end
+  return h
 end
 
 
@@ -115,9 +157,9 @@ local function load_idx(prefix, names)
   local s2 = 0
   local complete = true
   for _, name in ipairs(names) do
-    local sz = file_size(name)
-    if not sz then complete = false; break end
-    s2 = (s2 * 131 + sz) & 0xFFFFFFFF
+    local nh = update_dict_sig(s2, name)
+    if not nh then complete = false; break end
+    s2 = nh
   end
   if not complete then idx_cache[prefix] = false; return nil end
   s2 = (s2 ~ n) & 0xFFFFFFFF
@@ -242,8 +284,6 @@ end
 
 
 -- ===== 临时生僻字（` 引导）：从第 1 码就按前缀展开生僻单字 =====
--- 五笔的 prefix 补全要第 3 码才触发（speller/min_code_length_for_completion），
--- 生僻字模式下前两码会一个候选都没有；这里直接用二进制索引按前缀取 tier=3 的生僻单字。
 local RARE_PREFIX_LIMIT = 200   -- 单次最多给出的生僻候选数，防止一码展开上千条
 
 local function prefix_value(code)
@@ -279,7 +319,7 @@ end
 local function yield_rare_prefix(input, seg, env)
   local idx = load_idx(env.dict_ver or "86", env.dict_names)
   if not idx then return end
-  -- 万能z：z 当任意字母，取第一个 z 之前的部分做前缀；z 打头时前缀为空 → 首码逐个字母试
+  -- 万能z：z 当任意字母
   local zpos = str_find(input, "z")
   local lit = zpos and str_sub(input, 1, zpos - 1) or input
   local starts
@@ -357,7 +397,6 @@ function M.func(input, seg, env)
   prepare(env)
   local context = env.engine.context
   -- 临时生僻字：1~2 码按前缀展开（不受 3 码补全门槛限制）；
-  -- 带万能z 的任意长度都由自己展开——含 z 的查询在生僻字模式下靠原生补全只会得到空候选
   if context:get_option("keke_rare_once") and #input >= 1 and #input <= 4
      and (#input <= 2 or str_find(input, "z")) then
     return yield_rare_prefix(input, seg, env)

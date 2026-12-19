@@ -1,16 +1,28 @@
 -- 可可五笔 · ` 键引导生僻字（一次性）
 -- keke_wubi_rare_guide.lua —— lua_processor，需放在 ascii_composer 之前
--- 按 ` 临时放行生僻字，上屏/Esc/再按一次恢复；空输入连按两下 `` 出全角「｀」
 -- 状态用 option「keke_rare_once」，在 schema 的 switches 里声明；全程 pcall 包裹
+-- 退出路径总览：
+--   1) 上屏           → commit_notifier 里立即复位
+--   2) Esc            → 清屏 + 复位 + 不输出
+--   3) Backspace      → 复位（删字仍由 editor 处理）
+--   4) 空输入连按 ``   → 复位 + 输出全角「｀」
+--   5) 空输入空格/回车 → 复位（键不吞，交给后续处理）
+--   6) 上屏后再按首键  → 自愈兜底（notifier 不可用时也不会误过滤）
 
 local kRejected = 0   -- 中断处理链（本脚本不用）
 local kAccepted = 1   -- 消费按键
 local kNoop     = 2   -- 交给下一个处理器
 
-local KEY_GRAVE  = 0x60
-local KEY_ESCAPE = 0x1b
-local KEY_SPACE  = 0x20
-local KEY_RETURN = 0x0d
+local KEY_GRAVE     = 0x60
+local KC_ESCAPE     = 0xff1b   -- XK_Escape（真实 Esc 键码）
+local KEY_ASCII_ESC = 0x1b     -- 少数前端可能直接送 ASCII ESC，一并认
+local KC_BACKSPACE  = 0xff08   -- XK_BackSpace
+local KEY_SPACE     = 0x20
+local KEY_CR        = 0x0d     -- ASCII CR，少数前端会送
+local KC_RETURN     = 0xff0d   -- XK_Return（主回车键的真实键码）
+local KC_KP_ENTER   = 0xff8d   -- XK_KP_Enter（小键盘回车）
+
+local BACKSPACE_EXITS = true
 
 local OPT_RARE = "keke_rare_once"
 
@@ -36,24 +48,86 @@ local function commit_text(env, text)
   pcall(function() env.engine:commit_text(text) end)
 end
 
--- 反引号识别：keycode 0x60，或 repr 命中 grave / `；不认 ~（Shift+grave 已放行）
-local function is_grave(key, code)
-  if code == KEY_GRAVE then return true end
-  local ok, repr = pcall(function() return key:repr() end)
-  if ok and type(repr) == "string" then
-    if repr == "grave" or repr == "`" then return true end
-  end
-  return false
+local function repr_of(key)
+  local ok, r = pcall(function() return key:repr() end)
+  if ok and type(r) == "string" then return r end
+  return ""
 end
 
-local function processor(key, env)
+-- 反引号识别：keycode 0x60，或 repr 命中 grave / `；不认 ~（Shift+grave 已放行）
+local function is_grave(key, code, repr)
+  if code == KEY_GRAVE then return true end
+  return repr == "grave" or repr == "`"
+end
+
+local function is_escape(code, repr)
+  return code == KC_ESCAPE or code == KEY_ASCII_ESC or repr == "Escape"
+end
+
+local function is_backspace(code, repr)
+  return code == KC_BACKSPACE or repr == "BackSpace" or repr == "Backspace"
+end
+
+local function is_return(code, repr)
+  return code == KEY_CR or code == KC_RETURN or code == KC_KP_ENTER
+      or repr == "Return" or repr == "KP_Enter"
+end
+
+local M = {}
+
+local function ensure_commit_notifier(env)
+  if env.__rare_commit_conn then return end
+  local ctx = nil
+  pcall(function() ctx = env.engine and env.engine.context end)
+  if not ctx then return end
+  local has = false
+  pcall(function() has = (ctx.commit_notifier ~= nil) end)
+  if not has then return end
+  local ok, conn = pcall(function()
+    return ctx.commit_notifier:connect(function(c)
+      local okr, rare = pcall(function() return c:get_option(OPT_RARE) == true end)
+      if okr and rare then
+        set_opt(c, OPT_RARE, false)
+      end
+      env.__rare_guide_last_input = ""
+      env.__rare_dbl = false
+    end)
+  end)
+  if ok and conn then
+    env.__rare_commit_conn = conn
+  end
+end
+
+-- 退出引导态：复位 option + 清掉双击标记与上屏追踪
+local function exit_rare(env, ctx)
+  set_opt(ctx, OPT_RARE, false)
+  env.__rare_guide_last_input = ""
+  env.__rare_dbl = false
+end
+
+function M.init(env)
+  env.__rare_guide_last_input = ""
+  env.__rare_dbl = false
+  pcall(ensure_commit_notifier, env)
+end
+
+function M.fini(env)
+  if env.__rare_commit_conn then
+    pcall(function() env.__rare_commit_conn:disconnect() end)
+    env.__rare_commit_conn = nil
+  end
+end
+
+function M.func(key, env)
   local ok, ret = pcall(function()
     -- 忽略按键释放事件，避免一次按下被处理两次
     local okr, released = pcall(function() return key:release() end)
     if okr and released then return kNoop end
 
+    ensure_commit_notifier(env)
     local ctx = env.engine.context
     local code = key.keycode
+    local repr = repr_of(key)
 
     -- Ctrl/Alt 组合放行：Ctrl+grave 是 switcher 切方案热键，绝不能吞
     local okc, ctrl = pcall(function() return key:ctrl() end)
@@ -73,39 +147,62 @@ local function processor(key, env)
     pcall(function() rare = ctx:get_option(OPT_RARE) == true end)
     local last = env.__rare_guide_last_input or ""
 
-    -- 上屏/取消检测，必须放在反引号处理之前：
-    -- 组字结束后 input 由非空变空，说明上一轮已经上屏或取消，立刻退出临时生僻字；
-    -- 否则"上屏后再按 `"会被当成连按两下，把全角「｀」打上屏。
+    -- 上屏/取消检测（兜底自愈）：组字结束后 input 由非空变空，说明上一轮已经上屏或取消。
+    -- 正常情况下 commit_notifier 已经复位，这里只兜底 notifier 不可用的前端。
     if rare and last ~= "" and input == "" then
-      set_opt(ctx, OPT_RARE, false)
+      exit_rare(env, ctx)
       rare = false
     end
 
-    -- 反引号：第一次置位引导生僻字；空输入时再按一次 -> 上屏中文全角「｀」并退出。
+    -- 反引号：第一次置位引导生僻字；空输入且中间没夹过别的键时再按一次 -> 上屏全角「｀」并退出。
     -- 中文态的 ` 已被本脚本拿去做引导键，全角反引号只有这条路能打出来。
     -- 组字中按 ` 仍是清空残留并翻转引导态，不输出字符。
-    if is_grave(key, code) then
+    if is_grave(key, code, repr) then
       local had_input = (input ~= "")
       if had_input then clear_composition(ctx) end
       if rare then
-        set_opt(ctx, OPT_RARE, false)
-        if not had_input then
+        local dbl = env.__rare_dbl == true
+        exit_rare(env, ctx)
+        if not had_input and dbl then
           commit_text(env, "｀")            -- 连按两下 `` -> 中文全角反引号
         end
       else
         set_opt(ctx, OPT_RARE, true)
+        env.__rare_dbl = true              -- 只有紧接着的第二个 ` 才算双击
+        env.__rare_guide_last_input = ""
       end
-      env.__rare_guide_last_input = ""
       return kAccepted                     -- 吞掉 `，不进编码
     end
 
-    -- Esc / 空输入下的空格回车：立刻取消引导
-    if code == KEY_ESCAPE or ((code == KEY_SPACE or code == KEY_RETURN) and input == "") then
-      if rare then set_opt(ctx, OPT_RARE, false) end
-      env.__rare_guide_last_input = ""
+    -- Esc：清屏 + 退出，不输出任何字符（键继续往下传，由 editor 清组字）
+    if is_escape(code, repr) then
+      if rare then exit_rare(env, ctx) end
+      env.__rare_dbl = false
       return kNoop
     end
 
+    -- Backspace：退出引导态，删字仍交给 editor
+    if BACKSPACE_EXITS and is_backspace(code, repr) then
+      if rare then exit_rare(env, ctx) end
+      env.__rare_dbl = false
+      return kNoop
+    end
+
+    -- 空输入下的空格/回车：取消引导，键不吞
+    -- 注意：真实回车键码是 XK_Return = 0xff0d，不是 ASCII 的 0x0d，两种都认
+    if code == KEY_SPACE or is_return(code, repr) then
+      if input == "" then
+        if rare then exit_rare(env, ctx) end
+        env.__rare_dbl = false
+        return kNoop
+      end
+      env.__rare_dbl = false
+      env.__rare_guide_last_input = input
+      return kNoop
+    end
+
+    -- 其它任何键（字母等）都让双击失效
+    env.__rare_dbl = false
     env.__rare_guide_last_input = input
     return kNoop
   end)
@@ -113,4 +210,4 @@ local function processor(key, env)
   return ret or kNoop
 end
 
-return processor
+return M
