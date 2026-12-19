@@ -52,8 +52,12 @@ echo     7. 清掉临时文件，然后打开这个文件夹
 echo   最后一步要你自己做：右键小狼毫托盘图标，选「重新部署」才会生效。
 echo.
 echo   两件必须先知道的事：
-echo     A. 第 5 步会自动把个人词库原样带进新目录，不会被覆盖：
-echo        根目录的 *.custom.yaml 改过的就保留，新版另存为 原名.new 供你比对合并。
+echo     A. 第 5 步会自动把下面三个个人词库原样带进新目录，不会被覆盖：
+echo        keke_wubi_dict\keke_wubi_86_user.dict.yaml
+echo        keke_wubi_dict\keke_wubi_98_user.dict.yaml
+echo        keke_wubi_dict\keke_wubi_nc_user.dict.yaml
+echo        根目录的 *.custom.yaml 同样处理：跟新版一样的直接用新版，
+echo        你改过的就保留你的版本，新版另存为 原名.new 供你比对合并。
 echo        另外第 4 步还会把整个旧目录备份到 %APPDATA%\Rime-backup-时间。
 echo     B. 如果你改过「用户文件夹」的位置，本脚本只会更新
 echo        %APPDATA%\Rime 这一个目录，装完还要把文件手动复制到你自定义的地方。
