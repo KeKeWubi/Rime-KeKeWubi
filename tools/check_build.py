@@ -133,7 +133,7 @@ for v in VERS:
             "keke_wubi_%s.schema.yaml 已挂上依赖与词典名" % v
             if good else "keke_wubi_%s.schema.yaml 的 dependencies 或 keke_wubi_pinyin 段没指向新名字" % v)
 
-PATTERN = '"^z[a-z]{2,}$"'
+PATTERN = '"^z[a-z]+$"'
 
 def section(body, key):
     """取某个顶层键下面的整段内容（顶层键按「行首顶格 + 结尾冒号」识别）。"""
@@ -152,11 +152,11 @@ for v in VERS:
         continue
     body = open(sc, encoding="utf-8").read()
     rec, pin = section(body, "recognizer"), section(body, "keke_wubi_pinyin")
-    has_pat = ("keke_pinyin:" in rec) and ("z[a-z]{2,}" in rec)
+    has_pat = ("keke_pinyin:" in rec) and ("z[a-z]+$" in rec)
     has_tag = "keke_pinyin" in pin and "tags:" in pin
     has_comp = "enable_completion: true" in pin
     if has_pat and has_tag and has_comp:
-        say(" OK ", "keke_wubi_%s.schema.yaml 拼音前缀补全闸门齐全（第 3 码起补全，z/zw 不展开）" % v)
+        say(" OK ", "keke_wubi_%s.schema.yaml 拼音闸门齐全（z+1 字母起命中拼音段；单 z 仍走万能Z）" % v)
     else:
         miss = []
         if not has_pat:
