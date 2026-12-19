@@ -62,6 +62,7 @@ keke_wubi_pinyin:
   enable_completion: true    #开补全才能「打前缀出词」：zwom→我/我们
   enable_sentence: false
   enable_user_dict: false
+  initial_quality: -1      #拼音候选整体沉到五笔之后
 
 speller:
   alphabet: "abcdefghijklmnopqrstuvwxyz"
@@ -94,6 +95,5 @@ key_binder:
 
 recognizer:
   import_preset: default
-  # z + 至少 2 个字母才命中，打前缀出词；单打 z 或 z+1 字母不触发
   patterns:
-    keke_pinyin: "^z[a-z]{2,}$"
+    keke_pinyin: "^z[a-z]+$"
