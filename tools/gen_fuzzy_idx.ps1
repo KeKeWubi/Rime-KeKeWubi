@@ -24,12 +24,22 @@
 #
 #  Algorithm is identical to tools/gen_fuzzy_idx.py:
 #    single-char entries only; q = len(code)*1048576 + base-26 value;
-#    sort by q ascending, stable within equal q; sig = rolling hash of
-#    the three dict file sizes ^ entry count.
+#    sort by q ascending, stable within equal q.
+#
+#  Signature (full-byte coverage, no sampling blind spot):
+#    h = 0
+#    for each of common / system / rare, in that order:
+#        h = (h * 131 + file byte length) & 0xFFFFFFFF
+#        then, word by word over every 4-byte little-endian uint32
+#        (the final 1-3 bytes are zero-padded on the right):
+#        h = (h * 131 + word) & 0xFFFFFFFF
+#    h = h ^ entry count
+#    Identical to lua/keke_wubi_fuzzy_z.lua, tools/gen_fuzzy_idx.py
+#    and tools/check_build.py, so all four agree bit for bit.
 #
 #  Format:
-#    header(20B): 'KKEZ' | ver u8 | 3B pad | n u32 | sig u32 | dlen u32 | 4B pad
-#    entries: n x 8B (q u32, off u32), ascending q
+#    header(24B): 'KKEZ'(4B) | ver u8 | 3B pad | n u32 | sig u32 | dlen u32 | 4B pad
+#    entries: n x 8B (q u32, off u32), ascending q, starting at byte 25
 #    data   : per record (wlen u8, tier u8, word bytes)
 # ============================================================
 param(
@@ -40,9 +50,38 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# 32-bit mask. MUST stay [uint64]: the literal 0xFFFFFFFF would be Int32 -1
+# in Windows PowerShell, and -band with -1 sign-extends to 64 bits, which
+# silently disables truncation and overflows $sig to Double.
+$MASK = [uint64]4294967295
+
 $interactive = ($PSBoundParameters.Count -eq 0)
 
 $utf8 = New-Object System.Text.UTF8Encoding($false, $false)
+
+# Known-answer self-check: proves the 32-bit rolling hash really truncates
+# on this PowerShell/.NET build before it touches any real dictionary.
+function Assert-HashSanity {
+    $probe = [byte[]](0x41, 0x42, 0x43)               # ABC
+    $tmp   = New-Object byte[] 4
+    [System.Array]::Copy($probe, 0, $tmp, 0, $probe.Length)
+    $h = [uint64]0
+    $h = (($h * [uint64]131) + [uint64]$probe.Length) -band $MASK
+    $h = (($h * [uint64]131) + [uint64][System.BitConverter]::ToUInt32($tmp, 0)) -band $MASK
+    if ($h -ne [uint64]4408266) {
+        throw ("Hash self-check failed: got {0}, expected 4408266" -f $h)
+    }
+    $probe2 = [byte[]](0x52, 0x69, 0x6D, 0x65, 0x21)  # Rime! (tail padding)
+    $h = [uint64]0
+    $h = (($h * [uint64]131) + [uint64]$probe2.Length) -band $MASK
+    $h = (($h * [uint64]131) + [uint64][System.BitConverter]::ToUInt32($probe2, 0)) -band $MASK
+    $t = New-Object byte[] 4
+    [System.Array]::Copy($probe2, 4, $t, 0, 1)
+    $h = (($h * [uint64]131) + [uint64][System.BitConverter]::ToUInt32($t, 0)) -band $MASK
+    if ($h -ne [uint64]3875419204) {
+        throw ("Hash self-check (tail pad) failed: got {0}, expected 3875419204" -f $h)
+    }
+}
 
 function Test-SingleChar([string]$s) {
     if ([string]::IsNullOrEmpty($s)) { return $false }
@@ -141,11 +180,31 @@ function Generate-Idx {
     $n    = $entries.Count
     $dlen = [int]$msData.Length
 
-    $sig = [uint32]0
+    # Mask MUST be $MASK = [uint64]4294967295.
+    # In Windows PowerShell the literal 0xFFFFFFFF is Int32 -1, and -band with
+    # -1 sign-extends to 64 bits, i.e. no truncation at all: $sig then grows
+    # past 2^64, silently becomes Double, and dies with
+    #   Cannot convert value 7.03880119681702E+19 to type System.UInt64.
+    Write-Host "  hashing three dicts byte-by-byte (full coverage, a few seconds) ..."
+    $sig = [uint64]0
     foreach ($g in $groups) {
-        $sig = [uint32](([uint64]$sig * 131 + [uint64]$sizes[$g[1]]) -band 0xFFFFFFFF)
+        $dp    = Join-Path $RimeDir ($g[1] + '.dict.yaml')
+        $bytes = [System.IO.File]::ReadAllBytes($dp)
+        $sig   = (($sig * [uint64]131) + [uint64]$bytes.Length) -band $MASK
+        $full  = $bytes.Length - ($bytes.Length % 4)
+        # BitConverter.ToUInt32 reads little-endian on every platform .NET runs on
+        for ($i = 0; $i -lt $full; $i += 4) {
+            $w   = [System.BitConverter]::ToUInt32($bytes, $i)
+            $sig = (($sig * [uint64]131) + [uint64]$w) -band $MASK
+        }
+        if ($full -lt $bytes.Length) {
+            $tmp = New-Object byte[] 4
+            [System.Array]::Copy($bytes, $full, $tmp, 0, $bytes.Length - $full)
+            $w   = [System.BitConverter]::ToUInt32($tmp, 0)
+            $sig = (($sig * [uint64]131) + [uint64]$w) -band $MASK
+        }
     }
-    $sig = [uint32](([uint64]$sig -bxor [uint64]$n) -band 0xFFFFFFFF)
+    $sig = [uint32](($sig -bxor [uint64]$n) -band $MASK)
 
     $ms = New-Object System.IO.MemoryStream
     $bw = New-Object System.IO.BinaryWriter($ms)
@@ -185,6 +244,10 @@ try {
         $vers = @('86', '98', 'nc')
     }
 
+    Write-Host " gen_fuzzy_idx.ps1 v3 (2026-12-19, full-byte hash + uint64 mask)"
+    Assert-HashSanity
+    Write-Host " hash self-check: OK"
+
     $fullBanner = -not $Ver
     if ($fullBanner) {
         Write-Host ""
@@ -215,7 +278,9 @@ try {
         Write-Host (" Done: {0} index file(s) written" -f $vers.Count)
         Write-Host " Next: right-click the Weasel tray icon -> Redeploy"
         Write-Host "       (without redeploy the IME keeps reading the old idx)"
-        Write-Host " Check: F4, turn fuzzy-Z on, type z / zzz"
+        Write-Host " Check: type z followed by 1-3 letters (zx, zzz)."
+        Write-Host "        fuzzy-Z is on by default and hidden from the F4 menu,"
+        Write-Host "        so there is nothing to turn on there."
         Write-Host "============================================================"
     }
     exit 0

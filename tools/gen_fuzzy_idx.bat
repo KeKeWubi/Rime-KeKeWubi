@@ -29,7 +29,25 @@ if not exist "%RIMEDIR%\lua" (
     exit /b 1
 )
 
-echo Rime directory: %RIMEDIR%
+rem Refuse to run an OLD gen_fuzzy_idx.ps1: the old one masks with
+rem 0xFFFFFFFF, which Windows PowerShell reads as Int32 -1, so $sig is
+rem never truncated and dies with
+rem   Cannot convert 7.0388E+19 to type System.UInt64.
+rem The marker below exists only in the fixed script.
+findstr /C:"Assert-HashSanity" "%TOOLDIR%\gen_fuzzy_idx.ps1" >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] This gen_fuzzy_idx.ps1 is an OLD version.
+    echo         File: %TOOLDIR%\gen_fuzzy_idx.ps1
+    echo         The old script overflows on UInt64. Copy BOTH
+    echo         gen_fuzzy_idx.bat and gen_fuzzy_idx.ps1 from the fixed
+    echo         package tools\ folder into this same folder.
+    pause
+    exit /b 1
+)
+
+echo Builder : v3 (2026-12-19, full-byte hash + uint64 mask)
+echo Tools   : %TOOLDIR%
+echo Rime    : %RIMEDIR%
 echo.
 echo [1/3] 86
 powershell -NoProfile -ExecutionPolicy Bypass -File "%TOOLDIR%\gen_fuzzy_idx.ps1" "%RIMEDIR%" 86 "%RIMEDIR%\lua\keke_fuzzy_z_86.idx"
@@ -51,7 +69,9 @@ echo   All three indexes rebuilt.
 echo   Next steps:
 echo   1) Right-click the Weasel tray icon, choose "Redeploy"
 echo      (the IME caches the idx until you redeploy)
-echo   2) Press F4, turn on fuzzy-Z, type z or zzz to verify
+echo   2) Verify: type z followed by 1-3 letters (zx / zzz)
+echo      fuzzy-Z is on by default and hidden from the F4 menu,
+echo      so there is nothing to switch on there.
 echo ==========================================================
 pause
 exit /b 0
