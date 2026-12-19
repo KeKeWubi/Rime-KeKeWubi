@@ -97,4 +97,3 @@ patch:
       url: "^(?:www\\.|mailto:|file:|ftp[:./]|localhost)[a-zA-Z0-9_\\-./%&=?#~+@]*$"
       phrase: "^'"
       cmd: "^(help|conf|conv|date|time|week|rmb[0-9%.]+)$"
-	  
