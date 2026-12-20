@@ -55,7 +55,7 @@ Rime/	                              #所有可用平台都是这个配置目录
 脚本：
 ├─ lua/                             #lua脚本目录（新Rime版本的脚本都放在此处）
 │  ├─keke_wubi_command_translator.lua	#命令翻译器：help、time、date、week 等
-│  ├─keke_wubi_rmb.lua                #数字转人民币大写（内部库，被分号临时英文调用）
+│  ├─keke_wubi_rmb.lua                #分号引导数字转人民币大写；输入 ;888.88 输出 捌佰捌拾捌元捌角捌分
 │  ├─ keke_wubi_shift_modes.lua        #左右 Shift 双模式：左=英文直通，右=英文提示
 │  ├─ keke_wubi_english_hint.lua       #英文提示模式的翻译器
 │  ├─ keke_en_dict.lua                 #英文词表共享模块（上面两个脚本共用，带按 input 的结果缓存）
