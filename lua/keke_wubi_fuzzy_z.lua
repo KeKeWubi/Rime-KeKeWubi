@@ -114,8 +114,35 @@ local function update_dict_sig(h, name)
 end
 
 
+-- 兜底全表按方案分组缓存，切方案时互不串词
+-- （前向声明：load_idx 一旦发现索引可用，要把这份大表放掉）
+local static_global_dicts = {}
+local dict_already_loaded = false
+
 -- 按方案缓存索引，三套方案分开存
-local idx_cache = {}       -- [ver] = { s = entries 串, data = 数据串, n = 条数 } 或 false（表示不可用）
+-- [prefix] = { s = entries 串, data = 数据串, n = 条数, stamp = 文件指纹, checked = 上次复查时刻 }
+-- 值为 false 表示上一次判定「不可用」
+local idx_cache = {}
+local idx_retry_at = {}      -- [prefix] = 下次允许重试的时间戳，仅缓存为 false 时用
+local IDX_RECHECK_SEC = 5    -- 复查节流：最多每 5 秒看一眼 idx 文件，不增加每次按键的开销
+
+-- idx 文件指纹：头 24 字节（ver/n/sig/dlen）+ 文件大小。任一变化即视为被重建
+local function idx_stamp(f)
+  local okh, head = pcall(function() return f:read(24) end)
+  local oks, size = pcall(function() return f:seek("end") end)
+  if not okh or type(head) ~= "string" or #head < 24 then return nil end
+  if not oks or type(size) ~= "number" then return nil end
+  return head .. "|" .. tostring(size)
+end
+
+-- 只取指纹、不读全文件，供缓存命中的限频复查
+local function probe_idx_stamp(prefix)
+  local f = open_first("keke_fuzzy_z_" .. prefix .. ".idx", "rb")
+  if not f then return nil end
+  local st = idx_stamp(f)
+  f:close()
+  return st
+end
 
 -- 从 idx 里找 q 对应的 [first, last] 区间
 local function find_range(s, n, q)
@@ -135,23 +162,45 @@ local function find_range(s, n, q)
 end
 
 local function load_idx(prefix, names)
+  local now = os.time()
   local cached = idx_cache[prefix]
-  if cached ~= nil then return cached or nil end
+
+  if cached then
+    -- 命中缓存：限频复查一次 idx 是否被重建或删掉，重建索引后不必重启输入法
+    if now - (cached.checked or 0) >= IDX_RECHECK_SEC then
+      cached.checked = now
+      if probe_idx_stamp(prefix) ~= cached.stamp then
+        idx_cache[prefix] = nil
+        cached = nil
+      end
+    end
+    if cached then return cached end
+  elseif cached == false then
+    -- 上次判定不可用：同样限频重试，补上 idx 或按新词库重建后能自己恢复
+    if now < (idx_retry_at[prefix] or 0) then return nil end
+    idx_cache[prefix] = nil
+  end
+
+  local function give_up()
+    idx_cache[prefix] = false
+    idx_retry_at[prefix] = now + IDX_RECHECK_SEC
+    return nil
+  end
+
   if type(str_unpack) ~= "function" then     -- Lua 5.2 及更早没有 pack
     idx_cache[prefix] = false
+    idx_retry_at[prefix] = now + 3600        -- 环境问题，没必要频繁重试
     return nil
   end
 
   local f = open_first("keke_fuzzy_z_" .. prefix .. ".idx", "rb")
-  if not f then idx_cache[prefix] = false; return nil end
+  if not f then return give_up() end
   local ok, blob = pcall(function() return f:read("a") end)
   f:close()
-  if not ok or not blob or #blob < 24 or str_sub(blob, 1, 4) ~= "KKEZ" then
-    idx_cache[prefix] = false; return nil
-  end
+  if not ok or not blob or #blob < 24 or str_sub(blob, 1, 4) ~= "KKEZ" then return give_up() end
 
   local ver, n, sig, dlen = str_unpack("<BxxxIII", blob, 5)
-  if ver ~= 1 or n < 1 then idx_cache[prefix] = false; return nil end
+  if ver ~= 1 or n < 1 then return give_up() end
 
   -- 签名校验：词典变了旧索引即失效
   local s2 = 0
@@ -161,26 +210,32 @@ local function load_idx(prefix, names)
     if not nh then complete = false; break end
     s2 = nh
   end
-  if not complete then idx_cache[prefix] = false; return nil end
+  if not complete then return give_up() end
   s2 = (s2 ~ n) & 0xFFFFFFFF
-  if s2 ~= sig then idx_cache[prefix] = false; return nil end
+  if s2 ~= sig then return give_up() end
 
   local entry_at = 25
-  if #blob < entry_at - 1 + n * 8 + dlen then idx_cache[prefix] = false; return nil end
+  if #blob < entry_at - 1 + n * 8 + dlen then return give_up() end
 
   local rec = {
     s = str_sub(blob, entry_at, entry_at + n * 8 - 1),
     data = str_sub(blob, entry_at + n * 8, entry_at + n * 8 + dlen - 1),
     n = n,
+    stamp = str_sub(blob, 1, 24) .. "|" .. tostring(#blob),
+    checked = now,
   }
   idx_cache[prefix] = rec
+  idx_retry_at[prefix] = nil
+  -- 索引可用了，之前为兜底加载的全表立刻放掉，内存当场回落
+  if static_global_dicts[prefix] ~= nil then
+    static_global_dicts[prefix] = nil
+    collectgarbage("step", 200)
+  end
   return rec
 end
 
 
--- 兜底全表按方案分组缓存，切方案时互不串词
-local static_global_dicts = {}
-local dict_already_loaded = false
+-- 兜底全表按方案分组缓存（static_global_dicts / dict_already_loaded 已在上面声明）
 
 local function is_single_char(str)
   if utf8 and utf8_len then return utf8_len(str) == 1 end
@@ -421,7 +476,13 @@ function M.func(input, seg, env)
   -- 优先用二进制索引
   local use_idx = load_idx(env.dict_ver or "86", env.dict_names)
   local dict_map = nil
-  if not use_idx then
+  if use_idx then
+    -- 索引已可用：兜底全表彻底不用了，把 env 上的引用也断开（否则这份内存不会释放）
+    if env.loaded or env.dict_map then
+      env.dict_map = nil
+      env.loaded = false
+    end
+  else
     dict_map = ensure_table_dict(env, env.dict_prefix, env.dict_tier_names)
     if not dict_map then return end
   end

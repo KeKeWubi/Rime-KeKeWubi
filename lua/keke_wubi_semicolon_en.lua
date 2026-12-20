@@ -1,4 +1,4 @@
--- 可可五笔 · 分号临时英文（纯直通 / 不查词典）
+-- 可可五笔 · 分号临时英文（纯直通 / 不查词典/人民币大写）
 -- keke_wubi_semicolon_en.lua —— lua_processor，需放在 processors 最顶部
 -- 中文态空输入按 ; 进入，字母数字原样累积，Enter 整串上屏并回中文；连按两下分号出全角「；」
 -- 状态用 option「keke_semi_en」，在 schema 的 switches 里声明；全程 pcall 包裹
@@ -16,6 +16,10 @@ local KEY_BACKSPACE = 0x08
 local OPT_SEMI   = "keke_semi_en"       -- 分号临时英文态标记（schema 里有同名 switch）
 local OPT_HINT   = "keke_en_hint"       -- 右 Shift 英文提示模式标记（本模式不再使用，只做清理）
 local OPT_LETTER = "keke_letter_mode"   -- 英文直通模式（互斥）
+
+-- 人民币大写库（纯函数，不在 schema 注册）；文件缺失或版本不对时 rmb 分支自动关闭
+local RMB_OK, RMB = pcall(require, "keke_wubi_rmb")
+if not (RMB_OK and type(RMB) == "table" and type(RMB.to_rmb) == "function") then RMB = nil end
 
 -- Shift + 主键盘区符号的映射（US 布局，与各前端一致）
 local SHIFTED = {
@@ -168,6 +172,27 @@ local function direct_char(key, code)
   return nil
 end
 
+-- ===== 人民币大写：分号态下第一个字符是数字，这一串就当金额 =====
+-- 只吃数字和一个小数点；出现别的字符（第二个小数点、-、:、字母）自动退出，
+-- 退回普通英文直通、原样累积。空格上屏大写，回车照旧上屏原数字。
+local function rmb_mode(s)
+  if not RMB or s == "" then return false end
+  if not s:match("^%d") then return false end
+  if not s:match("^[%d%.]+$") then return false end
+  local _, dots = s:gsub("%.", "")
+  return dots <= 1
+end
+
+local function rmb_text(s)
+  if not RMB then return nil end
+  local num = s
+  if num:sub(-1) == "." then num = num:sub(1, -2) end
+  if num == "" then return nil end
+  local ok, t = pcall(RMB.to_rmb, num)
+  if ok and type(t) == "string" and t ~= "" then return t end
+  return nil
+end
+
 local function processor_impl(key, env)
   if type(key.release) ~= "function" then return kNoop end
 
@@ -236,6 +261,14 @@ local function processor_impl(key, env)
       if is_backspace(code) then
         if input == "" then return kNoop end   -- 没在组字：交给应用删字
         pop_char(ctx)
+        return kAccepted
+      end
+
+      -- 空格：rmb 态上屏大写；算不出（超过 48 位）就上屏原数字，绝不吞键
+      if code == KEY_SPACE and rmb_mode(input) then
+        local text = rmb_text(input) or input
+        exit_semi_en(ctx, env)
+        commit_text(env, text)
         return kAccepted
       end
 

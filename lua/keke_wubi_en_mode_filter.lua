@@ -20,10 +20,14 @@ local function filter(input, env)
     end
     return
   end
-  -- 英文直通态：只放行纯 ASCII 候选
+  -- 英文直通态：只放行纯 ASCII 候选；
+  -- 例外：分号态下的人民币大写候选（注释标记为「人民币大写」），只做预览
   for cand in input:iter() do
     local ok2, text = pcall(function() return cand.text end)
-    if ok2 and text ~= nil and text:match("^[\32-\126]+$") then
+    local ok3, cmt = pcall(function() return cand.comment end)
+    if ok3 and cmt == "人民币大写" then
+      yield(cand)
+    elseif ok2 and text ~= nil and text:match("^[\32-\126]+$") then
       yield(cand)
     end
   end
