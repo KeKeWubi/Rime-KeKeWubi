@@ -48,7 +48,8 @@ patch:
         accept: equal    #下翻页键： = 号，用单词 equal ；若想改句号用 period
         send:   Page_Down
 
-      # rmb888.88 输入人民币大写时数字小键盘参与编码，注：小键盘的回车可以使候选上屏也是考虑了这一点（没人会在用小键盘打了数字再回去按空格）；主回车键默认是编码上屏，修改要参考后面的 “定义主回车键功能”
+      # 人民币大写：先按「;」进入临时英文模式后直接打数字，空格上屏人民币大写、回车照旧上屏原数字，
+      # 所以小键盘的数字键要参与编码（;888.88 → 空格）。小键盘的回车是上屏人民币大写，主回车键默认是编码上屏（修改要参考后面的 “定义主回车键功能”）
       - when: composing
         accept: KP_0
         send: 0
@@ -96,4 +97,4 @@ patch:
       uppercase: "[A-Z][-_+.'0-9A-Za-z]*$"
       url: "^(?:www\\.|mailto:|file:|ftp[:./]|localhost)[a-zA-Z0-9_\\-./%&=?#~+@]*$"
       phrase: "^'"
-      cmd: "^(help|conf|conv|date|time|week|rmb[0-9%.]+)$"
+      cmd: "^(help|conf|conv|date|time|week)$"
