@@ -20,9 +20,10 @@
 #      正在被读取的脚本（脚本自己就在 tools/ 里，会被一起替换）。
 #
 # 2026-12-20 追加：
-#   7) default.custom.yaml 不再保护：它是主配置（方案列表、键位、小键盘、识别器），
-#      每次都用新版覆盖，旧版留在备份里。自己的改法请写到 <方案>.custom.yaml
-#      （如 keke_wubi_86.custom.yaml），那一层优先级最高，更新时不会被覆盖。
+#   7) default.custom.yaml 同样保护：你改过的版本保留原样，官方新版另存为
+#      default.custom.yaml.new（旧版同时在整目录备份里），方便比对合并。
+#      用户自己改 default.custom.yaml 或 <方案>.custom.yaml 才是最完美的方案，
+#      可可考虑到 Rime 配置复杂没有用这些文件。
 #
 # 2026-12-19 追加（A 方案：改从 GitHub Release 取包）：
 #   6) SHA-256 变成必选项：下载地址改为 releases/latest/download/，
@@ -95,8 +96,13 @@ echo "重要提醒！更新会替换 Rime 目录全部旧配置文件"
 echo ""
 echo " ⚠️ 若修改了鼠须管「用户文件夹」位置，更新完成后需要手动把文件复制到自定义目录！"
 echo ""
-echo " ✅ 个人词库（*_user.dict.yaml）和 *.custom.yaml 会自动保留，不会被清掉"
-echo "    例外：default.custom.yaml 是主配置，每次都用新版覆盖（旧版在备份里）"
+echo " 三点注意："
+echo "  1) 个人词库 *_user.dict.yaml 自动复制到 Rime，不用备份！不用备份！不用备份！"
+echo "  2) 你改过的 default.custom.yaml 也会自动复制到 Rime，"
+echo "     仓库有新版时另存为 default.custom.yaml.new；"
+echo "     非常熟悉 Rime 配置的用户若增加了 keke_wubi_XX.custom.yaml，也会自动复制。"
+echo "     用户修改这些文件才是最完美的方案，可可考虑到 Rime 配置复杂没有用这些文件；"
+echo "  3) 改过「用户文件夹」位置的，装完要把文件手动复制过去。"
 echo "     另外整目录仍会备份到：$BACKUP"
 echo ""
 echo " ⚠️ 下载并校验通过后才会清空旧文件；失败可回滚。"
@@ -221,7 +227,7 @@ else
 fi
 
 echo ""
-echo "6. 保留个人词库与自定义补丁（default.custom.yaml 除外，总是用新版）"
+echo "6. 保留个人词库与自定义补丁，新版另存为 .new"
 KEEP_DIR="$TMP_DIR/upstream"
 mkdir -p "$KEEP_DIR" "$SRC/keke_wubi_dict"
 for v in 86 98 nc; do
@@ -234,17 +240,6 @@ done
 for p in "$RIMENEW"/*.custom.yaml; do
     [ -f "$p" ] || continue
     n="$(basename "$p")"
-    # default.custom.yaml 是主配置（方案列表与键位），不参与保留：直接用新版覆盖
-    # 旧版已在第 5 步整目录备份里；自己的改法应写到 <方案>.custom.yaml
-    if [ "$n" = "default.custom.yaml" ]; then
-        if [ -f "$SRC/$n" ]; then
-            echo "   更新 $n（主配置，旧版已在备份里）"
-        else
-            cp -a "$p" "$SRC/$n" || die "保留主配置失败：$n" "已中止，未改动任何本地文件。"
-            echo "   新包里没有 $n，保留你现有的"
-        fi
-        continue
-    fi
     if [ -f "$SRC/$n" ]; then
         if cmp -s "$p" "$SRC/$n"; then
             echo "   $n 与新版一致，直接用新版"
@@ -285,7 +280,6 @@ for p in "$KEEP_DIR"/*.custom.yaml; do
 done
 if [ "$NEW_PATCHED" -gt 0 ]; then
     echo "   新版补丁已另存为 *.custom.yaml.new（比对合并后可删掉旧文件、把 .new 改回原名）"
-    echo "   default.custom.yaml 不在此列：它已用新版覆盖，旧版在备份目录里"
 fi
 
 echo ""
@@ -300,7 +294,6 @@ if [ "$BACKUP_OK" = "1" ]; then
     echo ""
     echo "旧配置备份在：$BACKUP"
     echo "个人词库与自定义补丁已自动保留，不用再去备份里捞。"
-    echo "（default.custom.yaml 除外：它已更新为新版，旧版在上面的备份目录里）"
     echo "需要整体回退时，把备份目录里的内容复制回 $RIMENEW 即可（先清空该目录）。"
 fi
 echo ""

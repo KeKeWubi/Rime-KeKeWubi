@@ -54,17 +54,18 @@ echo     1. 清理上次残留的临时文件
 echo     2. 下载配置包（GitHub 失败自动换官网）
 echo     3. 校验并解压配置包，检查必需文件
 echo     4. 把旧目录整个备份到 %APPDATA%\Rime-backup-时间
-echo     5. 保留个人数据，主配置用新版覆盖
+echo     5. 保留个人词库与自定义补丁，新版另存为 .new
 echo     6. 清空 %APPDATA%\Rime，复制新配置
 echo     7. 清理临时文件
 echo.
 echo   装完还要你自己做：右键小狼毫托盘 → 重新部署
 echo.
 echo   三点注意：
-echo     1) 个人词库 *_user.dict.yaml 自动带走，不用备份。
-echo     2) 你改过的 *.custom.yaml 保留，新版另存为 .new；
-echo        只有 default.custom.yaml 例外：它是主配置，每次都用新版，
-echo        旧版在备份里。自己的改法请写到 keke_wubi_86.custom.yaml。
+echo     1) 个人词库 *_user.dict.yaml 自动复制到 Rime，不用备份！不用备份！不用备份！
+echo     2) 你改过的 default.custom.yaml 也会自动复制到 Rime，
+echo        仓库有新版时另存为 default.custom.yaml.new；
+echo        非常熟悉 Rime 配置的用户若增加了 keke_wubi_XX.custom.yaml，也会自动复制。
+echo        用户修改这些文件才是最完美的方案，可可考虑到 Rime 配置复杂没有用这些文件；
 echo     3) 改过「用户文件夹」位置的，装完要把文件手动复制过去。
 echo.
 echo   按任意键开始；直接关窗口就是取消。
@@ -176,27 +177,18 @@ for %%v in (86 98 nc) do (
   )
 )
 for %%f in ("%RIMENEW%\*.custom.yaml") do if exist "%%~ff" (
-  if /i "%%~nxf"=="default.custom.yaml" (
-    if exist "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" (
-      echo       更新 %%~nxf（主配置，旧版已在备份里）
-    ) else (
+  if exist "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" (
+    fc /b "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul 2>&1
+    if errorlevel 1 (
+      copy /y "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" "%TMP_DIR%\upstream\%%~nxf" >nul
       copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
-      echo       新包里没有 %%~nxf，保留你现有的
+      echo       保留 %%~nxf ，你改过的版本，新版另存为 %%~nxf.new
+    ) else (
+      echo       %%~nxf 与新版一致，直接用新版
     )
   ) else (
-    if exist "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" (
-      fc /b "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul 2>&1
-      if errorlevel 1 (
-        copy /y "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" "%TMP_DIR%\upstream\%%~nxf" >nul
-        copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
-        echo       保留 %%~nxf ，你改过的版本，新版另存为 %%~nxf.new
-      ) else (
-        echo       %%~nxf 与新版一致，直接用新版
-      )
-    ) else (
-      copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
-      echo       保留 %%~nxf
-    )
+    copy /y "%%~ff" "%TMP_DIR%\Rime-KeKeWubi-main\%%~nxf" >nul
+    echo       保留 %%~nxf
   )
 )
 echo.
@@ -214,7 +206,6 @@ if exist "%TMP_DIR%\upstream\*.custom.yaml" (
   echo.
   echo      注意：你改过的 *.custom.yaml 保留原样，新版补丁已另存为 同名.new
   echo      想换成新版，就对比合并后删掉原来的文件、把 .new 改回原名，再重新部署
-  echo      default.custom.yaml 不在此列：它已用新版覆盖，旧版在上面的备份目录里
 )
 echo.
 
@@ -236,7 +227,6 @@ echo   全部文件手动复制到你自定义的目录，再执行重新部署。
 echo.
 if defined BACKUP if exist "%BACKUP%" echo   旧配置已备份：%BACKUP%
 echo   个人词库与自定义补丁已在更新时保留，不需要再去备份里捞。
-echo   （default.custom.yaml 除外：它已更新为新版，旧版在上面的备份目录里）
 del /f /q "%LISTF%" >nul 2>&1
 pause
 if exist "%RIMENEW%" start "" explorer.exe "%RIMENEW%"
