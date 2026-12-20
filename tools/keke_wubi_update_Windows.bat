@@ -51,7 +51,7 @@ echo ==============================================================
 echo.
 echo   依次做 7 步：
 echo     1. 清理上次残留的临时文件
-echo     2. 下载配置包（GitHub 失败自动换官网）
+echo     2. 选下载通道（1 GitHub / 2 官网，5 秒不选默认 1），一个失败自动换另一个
 echo     3. 校验并解压配置包，检查必需文件
 echo     4. 把旧目录整个备份到 %APPDATA%\Rime-backup-时间
 echo     5. 保留个人词库、自定义补丁与方案文件，新版另存为 .new
@@ -83,24 +83,43 @@ rmdir /s /q "%TMP_DIR%" 2>nul
 del /f /q "%ZIP_TEMP%" 2>nul
 echo.
 
-echo 2/7 下载配置包（优先 GitHub）
-curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%ZIP_GITHUB%"
-if errorlevel 1 goto :TRY_BACKUP
-if not exist "%ZIP_TEMP%" goto :TRY_BACKUP
-set "USED_URL=%ZIP_GITHUB%"
-echo      GitHub 下载成功
+echo 2/7 选择下载通道
+echo      1. GitHub（首选，需要能连 github.com）
+echo      2. 可可五笔官网 keke.kim（国内通常更快）
+echo      5 秒内不选，自动走 1 GitHub
+set "CHAN=1"
+set "HAS_CHOICE="
+where choice >nul 2>&1 && set "HAS_CHOICE=1"
+if not defined HAS_CHOICE goto :CHAN_DONE
+choice /c 12 /n /t 5 /d 1 /m "      请输入 1 或 2： "
+if errorlevel 2 set "CHAN=2"
+if errorlevel 1 if not errorlevel 2 set "CHAN=1"
+:CHAN_DONE
+set "TRY1=%ZIP_GITHUB%"
+set "TRY2=%ZIP_OFFICIAL%"
+if "%CHAN%"=="2" (
+  set "TRY1=%ZIP_OFFICIAL%"
+  set "TRY2=%ZIP_GITHUB%"
+)
+echo      本次优先通道：%TRY1%
+echo.
+curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%TRY1%"
+if errorlevel 1 goto :DL_TRY2
+if not exist "%ZIP_TEMP%" goto :DL_TRY2
+set "USED_URL=%TRY1%"
+echo      下载成功
 goto :CHECK_ZIP
 
-:TRY_BACKUP
-echo      警告：GitHub 下载失败，自动切换可可五笔官网备用通道...
+:DL_TRY2
+echo      警告：这个通道下载失败，自动切换另一个通道...
 del /f /q "%ZIP_TEMP%" 2>nul
-curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%ZIP_OFFICIAL%"
+curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 600 -A "%UA%" -o "%ZIP_TEMP%" "%TRY2%"
 if not exist "%ZIP_TEMP%" goto :ERR_DOWNLOAD
-for %%f in ("%ZIP_TEMP%") do if %%~zf gtr 0 goto :BACKUP_OK
+for %%f in ("%ZIP_TEMP%") do if %%~zf gtr 0 goto :DL_OK2
 goto :ERR_DOWNLOAD
-:BACKUP_OK
-set "USED_URL=%ZIP_OFFICIAL%"
-echo      官网通道下载成功
+:DL_OK2
+set "USED_URL=%TRY2%"
+echo      备用通道下载成功
 
 :CHECK_ZIP
 if not exist "%ZIP_TEMP%" goto :ERR_DOWNLOAD
@@ -160,10 +179,12 @@ if not defined STAMP set "STAMP=backup"
 set "BACKUP=%APPDATA%\Rime-backup-%STAMP%"
 dir /b "%RIMENEW%" >nul 2>&1
 if errorlevel 1 goto :BACKUP_SKIP
-robocopy "%RIMENEW%" "%BACKUP%" /e /nfl /ndl /njh /njs /r:1 /w:1 >nul
-if errorlevel 8 goto :ERR_BACKUP
-if not exist "%BACKUP%" goto :ERR_BACKUP
-echo      已备份到：%BACKUP%
+rem Backup is best-effort: Rime locks its own *.userdb while running, just skip them.
+rem A backup problem must never abort the update (real word lists are kept in step 5).
+robocopy "%RIMENEW%" "%BACKUP%" /e /nfl /ndl /njh /njs /r:0 /w:0 /xd "*.userdb" >nul
+if errorlevel 8 echo      警告：有文件正被占用（多为 Rime 自己生成的 *.userdb），已跳过，继续更新
+if exist "%BACKUP%" echo      已备份到：%BACKUP%
+if not exist "%BACKUP%" echo      警告：备份目录没能建立，已跳过备份，继续更新
 :BACKUP_SKIP
 echo.
 
@@ -259,10 +280,6 @@ goto :FAIL
 
 :ERR_CONTENT
 echo      The archive is missing required files. Aborted, nothing changed.
-goto :FAIL
-
-:ERR_BACKUP
-echo      Backup failed. Aborted, nothing changed.
 goto :FAIL
 
 :ERR_COPY

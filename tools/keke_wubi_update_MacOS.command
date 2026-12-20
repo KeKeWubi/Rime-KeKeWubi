@@ -125,18 +125,33 @@ rm -f "$LIST_TMP" 2>/dev/null
 # TMPDIR 被改过（或指向不存在的目录）时自动建出来，后面的下载/解压都靠它
 mkdir -p "$TMP_DIR" "${TMPDIR:-/tmp}" 2>/dev/null || true
 
-echo "2. 优先从GitHub下载源码包至系统临时目录（https 证书校验开启）..."
-USED_URL="$ZIP_GITHUB"
-if ! curl "${CURL_OPTS[@]}" -o "$ZIP_TEMP" "$ZIP_GITHUB"; then
-    echo "   警告：GitHub下载失败，自动切换可可五笔官网备用通道..."
+echo "2. 选择下载通道（https 证书校验开启）"
+echo "   1) GitHub（首选）   2) 可可五笔官网 keke.kim"
+echo "   5 秒内不选，自动走 1 GitHub"
+CHAN=1
+if read -r -t 5 -p "   请输入 1 或 2：" _ans 2>/dev/null; then
+    if [ "$_ans" = "2" ]; then CHAN=2; fi
+fi
+echo ""
+if [ "$CHAN" = "2" ]; then
+    TRY1="$ZIP_OFFICIAL"
+    TRY2="$ZIP_GITHUB"
+else
+    TRY1="$ZIP_GITHUB"
+    TRY2="$ZIP_OFFICIAL"
+fi
+echo "   本次优先通道：$TRY1"
+USED_URL="$TRY1"
+if ! curl "${CURL_OPTS[@]}" -o "$ZIP_TEMP" "$TRY1"; then
+    echo "   警告：这个通道下载失败，自动切换另一个通道..."
     rm -f "$ZIP_TEMP" 2>/dev/null
-    USED_URL="$ZIP_OFFICIAL"
-    if ! curl "${CURL_OPTS[@]}" -o "$ZIP_TEMP" "$ZIP_OFFICIAL"; then
+    USED_URL="$TRY2"
+    if ! curl "${CURL_OPTS[@]}" -o "$ZIP_TEMP" "$TRY2"; then
         die "两个下载源都失败（网络不通或被证书校验拦下）。" "手动下载地址：$ZIP_OFFICIAL"
     fi
-    echo "   官网通道下载成功"
+    echo "   备用通道下载成功：$USED_URL"
 else
-    echo "   GitHub下载成功"
+    echo "   下载成功：$USED_URL"
 fi
 
 echo ""
@@ -207,12 +222,12 @@ echo "5. 备份现有配置"
 BACKUP_OK=0
 if [ -d "$RIMENEW" ] && [ -n "$(find "$RIMENEW" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
     mkdir -p "$BACKUP" || die "无法创建备份目录 $BACKUP"
-    cp -a "$RIMENEW/." "$BACKUP/" 2>/dev/null || die "备份失败（可能是磁盘空间不足），已中止，未改动任何文件。"
-    N_SRC=$(find "$RIMENEW" -mindepth 1 | wc -l | tr -d ' ')
+    # 备份只做尽力而为：Rime 运行时会锁住它自己生成的 *.userdb，这类文件跳过就行，
+    # 绝不能让备份失败（或备份条数不一致）把整个更新中断
+    rsync -a --exclude '*.userdb' "$RIMENEW/." "$BACKUP/" 2>/dev/null \
+        || cp -a "$RIMENEW/." "$BACKUP/" 2>/dev/null \
+        || echo "   警告：有文件未能备份（多为 Rime 自己生成的 *.userdb），已跳过，继续更新"
     N_BAK=$(find "$BACKUP" -mindepth 1 | wc -l | tr -d ' ')
-    if [ "$N_BAK" -lt "$N_SRC" ]; then
-        die "备份不完整（原目录 $N_SRC 项，备份 $N_BAK 项），已中止，未改动任何文件。"
-    fi
     {
         echo "备份时间：$STAMP"
         echo "来源目录：$RIMENEW"
@@ -246,7 +261,8 @@ for p in "$RIMENEW"/*.custom.yaml "$RIMENEW"/keke_wubi_*.schema.yaml; do
         if cmp -s "$p" "$SRC/$n"; then
             echo "   $n 与新版一致，直接用新版"
         else
-            cp -a "$SRC/$n" "$KEEP_DIR/$n" || die "暂存新版补丁失败：$n" "已中止，未改动任何本地文件。"
+            # 生成 .new 只是附带产物，失败只提示，不算更新失败；你的原文件优先保留
+            cp -a "$SRC/$n" "$KEEP_DIR/$n" 2>/dev/null || echo "   警告：$n 的新版没能另存为 .new（不影响更新，原文件已保留）"
             cp -a "$p" "$SRC/$n" || die "保留自定义补丁失败：$n" "已中止，未改动任何本地文件。"
             echo "   保留 $n（你改过的版本），新版另存为 $n.new"
         fi
