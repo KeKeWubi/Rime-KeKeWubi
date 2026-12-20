@@ -97,11 +97,11 @@ echo ""
 echo " ⚠️ 若修改了鼠须管「用户文件夹」位置，更新完成后需要手动把文件复制到自定义目录！"
 echo ""
 echo " 三点注意："
-echo "  1) 个人词库 *_user.dict.yaml 自动复制到 Rime，不用备份！不用备份！不用备份！"
-echo "  2) 你改过的 default.custom.yaml 也会自动复制到 Rime，"
-echo "     仓库有新版时另存为 default.custom.yaml.new；"
+echo "  1) 个人词库 keke_wubi_XX_user.dict.yaml 自动复制到 Rime，不用备份！不用备份！不用备份！"
+echo "  2) 如果你改过的 default.custom.yaml 和 keke_wubi_XX.schema.yaml 也会自动复制到 Rime，"
+echo "     仓库里更新后的配置会保存为：default.custom.yaml.new 和 keke_wubi_XX.schema.yaml.new；"
 echo "     非常熟悉 Rime 配置的用户若增加了 keke_wubi_XX.custom.yaml，也会自动复制。"
-echo "     用户修改这些文件才是最完美的方案，可可考虑到 Rime 配置复杂没有用这些文件；"
+echo "     用户修改 XX.custom.yaml 才是最完美的方案，可可考虑到 Rime 配置复杂没有用这些文件；"
 echo "  3) 改过「用户文件夹」位置的，装完要把文件手动复制过去。"
 echo "     另外整目录仍会备份到：$BACKUP"
 echo ""
@@ -227,7 +227,7 @@ else
 fi
 
 echo ""
-echo "6. 保留个人词库与自定义补丁，新版另存为 .new"
+echo "6. 保留个人词库、自定义补丁与方案文件，新版另存为 .new"
 KEEP_DIR="$TMP_DIR/upstream"
 mkdir -p "$KEEP_DIR" "$SRC/keke_wubi_dict"
 for v in 86 98 nc; do
@@ -237,9 +237,11 @@ for v in 86 98 nc; do
         echo "   保留 $f"
     fi
 done
-for p in "$RIMENEW"/*.custom.yaml; do
+for p in "$RIMENEW"/*.custom.yaml "$RIMENEW"/keke_wubi_*.schema.yaml; do
     [ -f "$p" ] || continue
     n="$(basename "$p")"
+    # keke_wubi_pinyin.schema.yaml 是独立方案，不在保护范围，强制跟随新版
+    [ "$n" = "keke_wubi_pinyin.schema.yaml" ] && continue
     if [ -f "$SRC/$n" ]; then
         if cmp -s "$p" "$SRC/$n"; then
             echo "   $n 与新版一致，直接用新版"
@@ -274,12 +276,13 @@ fi
 
 # 你改过的 *.custom.yaml 已保留原样，新版补丁另存为 .new，方便比对合并
 NEW_PATCHED=0
-for p in "$KEEP_DIR"/*.custom.yaml; do
+for p in "$KEEP_DIR"/*.custom.yaml "$KEEP_DIR"/keke_wubi_*.schema.yaml; do
     [ -f "$p" ] || continue
     cp -a "$p" "$RIMENEW/$(basename "$p").new" 2>/dev/null && NEW_PATCHED=$((NEW_PATCHED+1))
 done
 if [ "$NEW_PATCHED" -gt 0 ]; then
-    echo "   新版补丁已另存为 *.custom.yaml.new（比对合并后可删掉旧文件、把 .new 改回原名）"
+    echo "   新版已另存为 同名.new（*.custom.yaml.new / *.schema.yaml.new）"
+    echo "   比对合并后可删掉旧文件、把 .new 改回原名，再重新部署"
 fi
 
 echo ""
@@ -293,7 +296,7 @@ echo "✅ 可可五笔配置文件已部署至目录：$RIMENEW"
 if [ "$BACKUP_OK" = "1" ]; then
     echo ""
     echo "旧配置备份在：$BACKUP"
-    echo "个人词库与自定义补丁已自动保留，不用再去备份里捞。"
+    echo "个人词库、自定义补丁与方案文件已自动保留，不用再去备份里捞。"
     echo "需要整体回退时，把备份目录里的内容复制回 $RIMENEW 即可（先清空该目录）。"
 fi
 echo ""
