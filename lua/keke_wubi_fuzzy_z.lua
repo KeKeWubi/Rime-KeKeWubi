@@ -449,6 +449,11 @@ function M.init(env)
 end
 
 function M.func(input, seg, env)
+  -- 临时拼音段（recognizer 的 ^z[a-z]+$，tag 为 keke_pinyin）归拼音翻译器管：
+  -- 万能Z 不参与，否则拼音菜单里会混进五笔万能Z 候选，首次还会把兜底全表拉进内存。
+  local ok_tag, is_pinyin = pcall(function() return seg:has_tag("keke_pinyin") end)
+  if ok_tag and is_pinyin then return end
+
   prepare(env)
   local context = env.engine.context
   -- 临时生僻字：1~2 码按前缀展开（不受 3 码补全门槛限制）；
