@@ -50,8 +50,8 @@ echo   ¿É¿ÉÎå±Ê Rime - Windows È«×Ô¶¯¸üÐÂ¹¤¾ß
 echo ==============================================================
 echo.
 echo   ÒÀ´Î×ö 7 ²½£º
-echo     1. ÇåÀíÉÏ´Î²ÐÁôµÄÁÙÊ±ÎÄ¼þ
-echo     2. Ñ¡ÏÂÔØÍ¨µÀ£¨1 GitHub / 2 ¹ÙÍø£¬5 Ãë²»Ñ¡Ä¬ÈÏ 1£©£¬Ò»¸öÊ§°Ü×Ô¶¯»»ÁíÒ»¸ö
+echo     1. Ñ¡ÔñÏÂÔØÍ¨µÀ£¨Ñ¡ 1 »ò 2 ¾Í¿ªÊ¼£¬Ñ¡Í¨µÀ£½È·ÈÏ¸üÐÂ£©
+echo     2. ÏÂÔØÅäÖÃ°ü£¨GitHub / ¹ÙÍø£¬Ò»¸öÍ¨µÀÊ§°Ü×Ô¶¯»»ÁíÒ»¸ö£©
 echo     3. Ð£Ñé²¢½âÑ¹ÅäÖÃ°ü£¬¼ì²é±ØÐèÎÄ¼þ
 echo     4. °Ñ¾ÉÄ¿Â¼Õû¸ö±¸·Ýµ½ %APPDATA%\Rime-backup-Ê±¼ä
 echo     5. ±£Áô¸öÈË´Ê¿â¡¢×Ô¶¨Òå²¹¶¡Óë·½°¸ÎÄ¼þ£¬ÐÂ°æÁí´æÎª .new
@@ -68,33 +68,38 @@ echo        ·Ç³£ÊìÏ¤ Rime ÅäÖÃµÄÓÃ»§ÈôÔö¼ÓÁË keke_wubi_XX.custom.yaml£¬Ò²»á×Ô¶¯¸
 echo        ÓÃ»§ÐÞ¸Ä XX.custom.yaml ²ÅÊÇ×îÍêÃÀµÄ·½°¸£¬¿É¿É¿¼ÂÇµ½ Rime ÅäÖÃ¸´ÔÓÃ»ÓÐÓÃÕâÐ©ÎÄ¼þ£»
 echo     3) ¸Ä¹ý¡¸ÓÃ»§ÎÄ¼þ¼Ð¡¹Î»ÖÃµÄ£¬×°ÍêÒª°ÑÎÄ¼þÊÖ¶¯¸´ÖÆ¹ýÈ¥¡£
 echo.
-echo   °´ÈÎÒâ¼ü¿ªÊ¼£»Ö±½Ó¹Ø´°¿Ú¾ÍÊÇÈ¡Ïû¡£
-echo.
-pause >nul
-echo.
-echo   ÒÑÈ·ÈÏ£¬¿ªÊ¼¸üÐÂ...
+echo   ÊäÈë 1 »ò 2 ¾Í¿ªÊ¼¸üÐÂ£¨Ñ¡Í¨µÀ£½È·ÈÏ¸üÐÂ£©£»Ö±½Ó¹Ø´°¿Ú¾ÍÊÇÈ¡Ïû¡£
 echo.
 
 set "ZIP_GITHUB=https://github.com/KeKeWubi/Rime-KeKeWubi/releases/latest/download/Rime-KeKeWubi-main.zip"
 set "ZIP_OFFICIAL=https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
-echo 1/7 ÇåÀíÏµÍ³»º´æÀïµÄ¾ÉÁÙÊ±ÎÄ¼þ
-rmdir /s /q "%TMP_DIR%" 2>nul
-del /f /q "%ZIP_TEMP%" 2>nul
-echo.
-
-echo 2/7 Ñ¡ÔñÏÂÔØÍ¨µÀ
+echo 1/7 Ñ¡ÔñÏÂÔØÍ¨µÀ£¨Ñ¡ 1 »ò 2 ¾Í¿ªÊ¼¸üÐÂ£¬Ñ¡Í¨µÀ£½È·ÈÏ£©
 echo      1. GitHub£¨Ê×Ñ¡£¬ÐèÒªÄÜÁ¬ github.com£©
 echo      2. ¿É¿ÉÎå±Ê¹ÙÍø keke.kim£¨¹úÄÚÍ¨³£¸ü¿ì£©
-echo      5 ÃëÄÚ²»Ñ¡£¬×Ô¶¯×ß 1 GitHub
-set "CHAN=1"
+set "CHAN="
 set "HAS_CHOICE="
 where choice >nul 2>&1 && set "HAS_CHOICE=1"
-if not defined HAS_CHOICE goto :CHAN_DONE
-choice /c 12 /n /t 5 /d 1 /m "      ÇëÊäÈë 1 »ò 2£º "
-if errorlevel 2 set "CHAN=2"
-if errorlevel 1 if not errorlevel 2 set "CHAN=1"
+if defined HAS_CHOICE goto :CHAN_ASK
+echo      Ã»ÕÒµ½ choice ÃüÁî£¬Ä¬ÈÏ×ß 1 GitHub
+set "CHAN=1"
+goto :CHAN_DONE
+:CHAN_ASK
+choice /c 12 /n /m "      ÇëÊäÈë 1 »ò 2£¨Ö±½Ó¹Ø´°¿Ú£½È¡Ïû£©£º "
+if errorlevel 2 (
+  set "CHAN=2"
+) else (
+  set "CHAN=1"
+)
+if not defined CHAN goto :CHAN_ASK
 :CHAN_DONE
+echo      ÒÑÑ¡ÔñÍ¨µÀ %CHAN%
+echo.
+
+echo 2/7 ÏÂÔØÅäÖÃ°ü
+rem ÏÈÇåµôÉÏ´Î²ÐÁôµÄÁÙÊ±ÎÄ¼þ£¬ÔÙÏÂÔØ
+rmdir /s /q "%TMP_DIR%" 2>nul
+del /f /q "%ZIP_TEMP%" 2>nul
 set "TRY1=%ZIP_GITHUB%"
 set "TRY2=%ZIP_OFFICIAL%"
 if "%CHAN%"=="2" (
@@ -132,19 +137,26 @@ if not defined GOT goto :ERR_NOHASH
 echo      SHA-256: %GOT%
 if not "%EXPECT%"=="" goto :HASH_CMP
 rem no KEKE_SHA256 given: fetch the .sha256 published next to the archive
-if "%USED_URL%"=="" goto :ERR_NOHASH_NOURL
+rem keep both timeouts short and try both channels, so this can never look "stuck"
 del /f /q "%SHA_TMP%" >nul 2>&1
-curl -fsSL --proto "=https" --tlsv1.2 --retry 2 --retry-delay 1 --max-time 60 -A "%UA%" -o "%SHA_TMP%" "%USED_URL%.sha256" >nul 2>&1
-if errorlevel 1 goto :ERR_NOHASH_CURL
-if not exist "%SHA_TMP%" goto :ERR_NOHASH_CURL
-for /f "usebackq tokens=1" %%h in ("%SHA_TMP%") do if not defined EXPECT set "EXPECT=%%h"
+if not "%USED_URL%"=="" curl -fsSL --proto "=https" --tlsv1.2 --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 1 -A "%UA%" -o "%SHA_TMP%" "%USED_URL%.sha256" >nul 2>&1
+if not exist "%SHA_TMP%" if not "%TRY2%"=="" curl -fsSL --proto "=https" --tlsv1.2 --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 1 -A "%UA%" -o "%SHA_TMP%" "%TRY2%.sha256" >nul 2>&1
+if exist "%SHA_TMP%" for /f "usebackq tokens=1" %%h in ("%SHA_TMP%") do if not defined EXPECT set "EXPECT=%%h"
 del /f /q "%SHA_TMP%" >nul 2>&1
-if "%EXPECT%"=="" goto :ERR_NOHASH_EMPTY
+if "%EXPECT%"=="" goto :HASH_NOEXPECT
 :HASH_CMP
 if /i "%GOT%"=="%EXPECT%" goto :HASH_GOOD
 goto :ERR_HASH
 :HASH_GOOD
 echo      SHA-256 matched the expected value
+goto :HASH_DONE
+:HASH_NOEXPECT
+echo.
+echo      ¾¯¸æ£ºÃ»ÄÜÈ¡µ½¹Ù·½µÄ SHA-256 Ð£ÑéÖµ£¨ÍøÂç±»À¹£¬»ò·¢²¼Ò³ÉÏÃ»ÓÐÕâ¸öÎÄ¼þ£©¡£
+echo      Ñ¹Ëõ°üÒÑ¾­ÏÂÔØ³É¹¦£¬Ö»ÊÇÎÞ·¨Óë¹Ù·½Öµ±È¶Ô¡£
+echo      °´ÈÎÒâ¼ü¼ÌÐø¸üÐÂ£¨Ìø¹ýÐ£Ñé£©£¬Ö±½Ó¹Ø´°¿Ú£½È¡Ïû¡£
+pause >nul
+:HASH_DONE
 
 where tar >nul 2>&1
 if errorlevel 1 goto :LIST_SKIP
@@ -291,29 +303,6 @@ goto :FAIL
 echo.
 echo      Cannot compute SHA-256 of the archive (PowerShell Get-FileHash failed).
 echo      Aborted for safety, nothing changed.
-goto :FAIL
-
-:ERR_NOHASH_NOURL
-echo.
-echo      Internal error: no download URL was recorded, cannot fetch the checksum.
-echo      Please report this. Nothing changed.
-goto :FAIL
-
-:ERR_NOHASH_CURL
-echo.
-echo      Could not download the checksum file:
-echo          %USED_URL%.sha256
-echo      Network blocked, or the release asset is missing.
-echo      Nothing changed. Retry later, or pass the hash from the release page:
-echo          set KEKE_SHA256=the64charhexfromthereleasepage
-echo          (then run this script again in the same window)
-goto :FAIL
-
-:ERR_NOHASH_EMPTY
-echo.
-echo      The checksum file was downloaded but contains no usable hash:
-echo          %USED_URL%.sha256
-echo      Nothing changed. Retry later, or pass KEKE_SHA256 manually.
 goto :FAIL
 
 :NO_APPDATA

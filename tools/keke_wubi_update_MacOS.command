@@ -107,10 +107,7 @@ echo "     另外整目录仍会备份到：$BACKUP"
 echo ""
 echo " ⚠️ 下载并校验通过后才会清空旧文件；失败可回滚。"
 echo ""
-echo "按回车键继续更新；直接关闭窗口退出"
-read -r
-echo ""
-echo "已确认，开始执行更新流程..."
+echo "输入 1 或 2 就开始更新（选通道＝确认更新）；直接关闭窗口退出"
 echo ""
 
 ZIP_GITHUB="https://github.com/KeKeWubi/Rime-KeKeWubi/releases/latest/download/Rime-KeKeWubi-main.zip"
@@ -118,21 +115,20 @@ ZIP_OFFICIAL="https://keke.kim/DownLoad/Rime-KeKeWubi-main.zip"
 
 mkdir -p "$RIMENEW"
 
-echo "1. 清理系统缓存旧临时文件"
-rm -rf "$TMP_DIR" 2>/dev/null
-rm -f "$ZIP_TEMP" 2>/dev/null
-rm -f "$LIST_TMP" 2>/dev/null
-# TMPDIR 被改过（或指向不存在的目录）时自动建出来，后面的下载/解压都靠它
-mkdir -p "$TMP_DIR" "${TMPDIR:-/tmp}" 2>/dev/null || true
-
-echo "2. 选择下载通道（https 证书校验开启）"
+echo "1. 选择下载通道（输入 1 或 2 就开始更新，选通道＝确认更新）"
 echo "   1) GitHub（首选）   2) 可可五笔官网 keke.kim"
-echo "   5 秒内不选，自动走 1 GitHub"
-CHAN=1
-if read -r -t 5 -p "   请输入 1 或 2：" _ans 2>/dev/null; then
-    if [ "$_ans" = "2" ]; then CHAN=2; fi
-fi
-echo ""
+CHAN=""
+while [ -z "$CHAN" ]; do
+    printf "   请输入 1 或 2（直接关窗口＝取消）："
+    if ! read -r _ans; then
+        die "已取消，未做任何改动。"
+    fi
+    case "$_ans" in
+        1) CHAN=1 ;;
+        2) CHAN=2 ;;
+        *) echo "   只能输入 1 或 2" ;;
+    esac
+done
 if [ "$CHAN" = "2" ]; then
     TRY1="$ZIP_OFFICIAL"
     TRY2="$ZIP_GITHUB"
@@ -140,7 +136,15 @@ else
     TRY1="$ZIP_GITHUB"
     TRY2="$ZIP_OFFICIAL"
 fi
-echo "   本次优先通道：$TRY1"
+echo "   已选择通道 $CHAN，优先：$TRY1"
+echo ""
+
+echo "2. 下载配置包（https 证书校验开启，一个通道失败自动换另一个）"
+rm -rf "$TMP_DIR" 2>/dev/null
+rm -f "$ZIP_TEMP" 2>/dev/null
+rm -f "$LIST_TMP" 2>/dev/null
+# TMPDIR 被改过（或指向不存在的目录）时自动建出来，后面的下载/解压都靠它
+mkdir -p "$TMP_DIR" "${TMPDIR:-/tmp}" 2>/dev/null || true
 USED_URL="$TRY1"
 if ! curl "${CURL_OPTS[@]}" -o "$ZIP_TEMP" "$TRY1"; then
     echo "   警告：这个通道下载失败，自动切换另一个通道..."
@@ -171,31 +175,41 @@ echo "   SHA-256：$GOT_SHA"
 # 期望值三处来源，优先级从高到低：KEKE_SHA256 环境变量 > 首个参数 > 官方 .sha256
 if [ -z "$EXPECT_SHA" ]; then
     rm -f "$SHA_TMP" 2>/dev/null
-    if curl "${CURL_OPTS[@]}" --retry 2 --retry-delay 1 --max-time 60 -o "$SHA_TMP" "${USED_URL}.sha256" 2>/dev/null; then
-        CAND="$(awk 'NF{print $1; exit}' "$SHA_TMP" 2>/dev/null)"
-        if printf '%s' "$CAND" | grep -Eq '^[0-9a-fA-F]{64}$'; then
-            EXPECT_SHA="$CAND"
-            echo "   已取到官方 .sha256 校验值"
-        else
-            echo "   官方 .sha256 内容不是合法的 64 位十六进制，已忽略"
+    # 校验值也要能"失败得快"：单独覆盖超时，且两个通道都试一遍
+    for _u in "$USED_URL" "$TRY2"; do
+        [ -n "$_u" ] || continue
+        if curl "${CURL_OPTS[@]}" --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 1 -o "$SHA_TMP" "${_u}.sha256" 2>/dev/null; then
+            CAND="$(awk 'NF{print $1; exit}' "$SHA_TMP" 2>/dev/null)"
+            if printf '%s' "$CAND" | grep -Eq '^[0-9a-fA-F]{64}$'; then
+                EXPECT_SHA="$CAND"
+                echo "   已取到官方 .sha256 校验值"
+                break
+            fi
         fi
-    else
-        echo "   取不到 ${USED_URL}.sha256（网络不通，或该文件不存在）"
-    fi
+    done
+    [ -n "$EXPECT_SHA" ] || echo "   取不到官方 .sha256（网络不通，或该文件不存在）"
     rm -f "$SHA_TMP" 2>/dev/null
 fi
 
-# 必选：没拿到期望值就停下（旧版在这里只是打印一句提示然后继续往下装）
+# 拿不到期望值：不替用户做决定，问一句；下载本身是成功的，不该直接判失败
 if [ -z "$EXPECT_SHA" ]; then
-    die "没有拿到官方 SHA-256，无法校验来源，已中止（未改动任何本地文件）。" \
-        "稍后重试；或在发布页复制哈希，用 KEKE_SHA256=<64位哈希> 重跑本脚本。"
+    printf "   压缩包已下载成功，只是没法与官方值比对。\n   直接回车＝跳过校验继续更新，输入 q 回车＝取消："
+    _ok=""
+    read -r _ok || _ok="q"
+    case "$_ok" in
+        q|Q|quit|QUIT) die "已取消，未做任何改动。" ;;
+    esac
 fi
 
 if [ "$(printf '%s' "$GOT_SHA" | tr 'A-F' 'a-f')" != "$(printf '%s' "$EXPECT_SHA" | tr 'A-F' 'a-f')" ]; then
     die "SHA-256 不一致，压缩包可能被篡改或下载损坏，已中止（未改动任何本地文件）。" \
         "期望：$EXPECT_SHA"$'\n'"实际：$GOT_SHA"
 fi
-echo "   SHA-256 与官方值一致 ✓"
+if [ -n "$EXPECT_SHA" ]; then
+    echo "   SHA-256 与官方值一致 ✓"
+else
+    echo "   SHA-256 未与官方值比对（按你的确认跳过）"
+fi
 
 unzip -t "$ZIP_TEMP" >/dev/null 2>&1 || die "压缩包完整性校验失败（unzip -t 不通过），可能已损坏。"
 
