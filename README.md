@@ -73,7 +73,7 @@ Rime/	                              #所有可用平台都是这个配置目录
 工具：
 ├─ tools/
 │  └─ keke_wubi_update_MacOS.command    #可可五笔MacOS自动更新脚本，自动下载本仓库里的所有文件到Rime目录，下同
-│  └─ keke_wubi_update_Windows.bat      #可可五笔Windows自动更新脚本
+│  └─ keke_wubi_update_Windows.bat      #可可五笔Windows自动更新脚本，更新保留个人配置且e Hash校验保安全，同上
 │  └─ gen_fuzzy_idx.bat             #用户修改common/system/rare这三个词典的 dict.yaml 之后都要重新制作索引文件并重新部署
 │  └─ gen_fuzzy_idx.ps1             #同上，Win一键脚本
 │  └─ gen_fuzzy_idx.py              #同上，Mac或Linux的Python脚本
