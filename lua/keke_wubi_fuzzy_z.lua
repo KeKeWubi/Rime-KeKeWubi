@@ -1,4 +1,5 @@
 -- keke_wubi_fuzzy_z.lua
+
 local str_sub   = string.sub
 local str_find  = string.find
 local str_match = string.match
@@ -124,7 +125,12 @@ local dict_already_loaded = false
 -- 值为 false 表示上一次判定「不可用」
 local idx_cache = {}
 local idx_retry_at = {}      -- [prefix] = 下次允许重试的时间戳，仅缓存为 false 时用
+local idx_retry_cnt = {}     -- [prefix] = 连续失败次数，用于退避（避免每次按键都重读索引）
 local IDX_RECHECK_SEC = 5    -- 复查节流：最多每 5 秒看一眼 idx 文件，不增加每次按键的开销
+
+-- 验签结果缓存：全字节哈希很贵（2MB 词典 ≈ 几十毫秒），
+-- 只要「索引头+索引大小+三本词典字节数」这条廉价指纹没变，就不再重算。
+local sig_ok_stamp = nil
 
 -- idx 文件指纹：头 24 字节（ver/n/sig/dlen）+ 文件大小。任一变化即视为被重建
 local function idx_stamp(f)
@@ -161,6 +167,39 @@ local function find_range(s, n, q)
   return first, l - 1
 end
 
+-- 词典字节数（只看大小，不读内容）：廉价指纹用
+local function dict_size(name)
+  local f = open_first(name .. ".dict.yaml", "rb")
+  if not f then return nil end
+  local ok, sz = pcall(function() return f:seek("end") end)
+  f:close()
+  if not ok or type(sz) ~= "number" then return nil end
+  return sz
+end
+
+-- 上屏即释放：索引本体和兜底全表都是「用完就该走」的数据，
+-- 留着只省下次一次读盘（约 3~5ms），代价是内存降不回去。
+local function release_all(env, also_dict)
+  local dirty = false
+  for k, v in pairs(idx_cache) do          -- 只丢真数据，保留 false 标记（避免退避失效）
+    if v then idx_cache[k] = nil; dirty = true end
+  end
+  -- 兜底全表默认不丢：那是索引不可用时唯一的检索手段，重建一次要 260ms。
+  -- 只有明确关掉万能Z 时才连它一起放掉。
+  if also_dict then
+    if next(static_global_dicts) ~= nil then
+      static_global_dicts = {}
+      dirty = true
+    end
+    if env then
+      if env.dict_map then env.dict_map = nil; dirty = true end
+      env.loaded = false
+    end
+  end
+  if env then env.scratch = nil end
+  if dirty then collectgarbage("collect") end   -- step 一步只走一小截，只有 collect 才真还回去
+end
+
 local function load_idx(prefix, names)
   local now = os.time()
   local cached = idx_cache[prefix]
@@ -181,9 +220,14 @@ local function load_idx(prefix, names)
     idx_cache[prefix] = nil
   end
 
+  -- 失败退避：5 秒 → 30 秒 → 5 分钟，避免索引长期失配时每次按 z 都重读 1.4MB
   local function give_up()
     idx_cache[prefix] = false
-    idx_retry_at[prefix] = now + IDX_RECHECK_SEC
+    local c = (idx_retry_cnt[prefix] or 0) + 1
+    idx_retry_cnt[prefix] = c
+    local delay = IDX_RECHECK_SEC
+    if c >= 4 then delay = 300 elseif c >= 2 then delay = 30 end
+    idx_retry_at[prefix] = now + delay
     return nil
   end
 
@@ -195,41 +239,67 @@ local function load_idx(prefix, names)
 
   local f = open_first("keke_fuzzy_z_" .. prefix .. ".idx", "rb")
   if not f then return give_up() end
-  local ok, blob = pcall(function() return f:read("a") end)
-  f:close()
-  if not ok or not blob or #blob < 24 or str_sub(blob, 1, 4) ~= "KKEZ" then return give_up() end
 
-  local ver, n, sig, dlen = str_unpack("<BxxxIII", blob, 5)
-  if ver ~= 1 or n < 1 then return give_up() end
+  -- 先只读 24 字节头：格式不对或长度不够就直接放弃，不把整个文件拉进内存
+  local okh, head = pcall(function() return f:read(24) end)
+  local oks, size = pcall(function() return f:seek("end") end)
+  if not okh or type(head) ~= "string" or #head < 24 or str_sub(head, 1, 4) ~= "KKEZ"
+     or not oks or type(size) ~= "number" then
+    f:close()
+    return give_up()
+  end
 
-  -- 签名校验：词典变了旧索引即失效
-  local s2 = 0
+  local ver, n, sig, dlen = str_unpack("<BxxxIII", head, 5)
+  if ver ~= 1 or n < 1 or size < 24 + n * 8 + dlen then f:close(); return give_up() end
+
+  -- 廉价指纹：索引头 + 索引大小 + 三本词典字节数。指纹没变就跳过全字节哈希。
+  local stamp = head .. "|" .. tostring(size)
   local complete = true
   for _, name in ipairs(names) do
-    local nh = update_dict_sig(s2, name)
-    if not nh then complete = false; break end
-    s2 = nh
+    local sz = dict_size(name)
+    if not sz then complete = false; break end
+    stamp = stamp .. "|" .. tostring(sz)
   end
-  if not complete then return give_up() end
-  s2 = (s2 ~ n) & 0xFFFFFFFF
-  if s2 ~= sig then return give_up() end
+  if not complete then f:close(); return give_up() end
 
-  local entry_at = 25
-  if #blob < entry_at - 1 + n * 8 + dlen then return give_up() end
+  if sig_ok_stamp ~= stamp then
+    -- 签名校验：词典变了旧索引即失效（只在指纹变化时跑一次）
+    local s2 = 0
+    for _, name in ipairs(names) do
+      local nh = update_dict_sig(s2, name)
+      if not nh then complete = false; break end
+      s2 = nh
+    end
+    if not complete then f:close(); return give_up() end
+    s2 = (s2 ~ n) & 0xFFFFFFFF
+    if s2 ~= sig then f:close(); return give_up() end
+    sig_ok_stamp = stamp
+  end
+
+  -- 分段读：entries / data 各自成串，不再整文件读成一个 blob（峰值少 1.4MB）
+  pcall(function() f:seek("set", 24) end)
+  local ok1, entries = pcall(function() return f:read(n * 8) end)
+  local ok2, data = pcall(function() return f:read(dlen) end)
+  f:close()
+  if not ok1 or type(entries) ~= "string" or #entries ~= n * 8
+     or not ok2 or type(data) ~= "string" or #data ~= dlen then
+    return give_up()
+  end
 
   local rec = {
-    s = str_sub(blob, entry_at, entry_at + n * 8 - 1),
-    data = str_sub(blob, entry_at + n * 8, entry_at + n * 8 + dlen - 1),
+    s = entries,
+    data = data,
     n = n,
-    stamp = str_sub(blob, 1, 24) .. "|" .. tostring(#blob),
+    stamp = head .. "|" .. tostring(size),   -- 复查用：只看索引本身
     checked = now,
   }
   idx_cache[prefix] = rec
   idx_retry_at[prefix] = nil
-  -- 索引可用了，之前为兜底加载的全表立刻放掉，内存当场回落
+  idx_retry_cnt[prefix] = nil
+  -- 索引可用了，之前为兜底加载的全表立刻放掉
   if static_global_dicts[prefix] ~= nil then
     static_global_dicts[prefix] = nil
-    collectgarbage("step", 200)
+    collectgarbage("collect")
   end
   return rec
 end
@@ -293,7 +363,7 @@ local function ensure_table_dict(env, prefix, names)
   dict_already_loaded = true
   env.dict_map = dict_map
   env.loaded = true
-  collectgarbage("step", 120)
+  collectgarbage("collect")     -- 全表几十万条，必须整轮回收
   return dict_map
 end
 
@@ -446,13 +516,65 @@ end
 function M.init(env)
   env.loaded = false
   env.dict_map = nil
+  -- 上屏即释放：挂一次 commit_notifier，上屏后把索引/兜底表丢掉并整轮回收。
+  -- 代价只有下次按 z 重新读盘（约 3~5ms，验签结果还在，不重算哈希）。
+  if env.__fz_commit_conn then return end
+  pcall(function()
+    local ctx = env.engine and env.engine.context
+    if not ctx or not ctx.commit_notifier then return end
+    env.__fz_commit_conn = ctx.commit_notifier:connect(function() release_all(env) end)
+  end)
+end
+
+function M.fini(env)
+  if env.__fz_commit_conn then
+    pcall(function() env.__fz_commit_conn:disconnect() end)
+    env.__fz_commit_conn = nil
+  end
+end
+
+
+-- ===== 拼音串判定：区分「用户想打临时拼音」和「用户想用万能 Z」 =====
+-- z 开头的串两边都抢：zwom 是拼音，zlwu 是五笔码（万能 Z → alwu → 苏）。
+-- 规则：去掉首字母 z 后从左往右切音节，除最后一段允许「还没打完」，
+-- 其余必须切成完整音节；切不开就当五笔码，把候选让给万能 Z。
+local SYL = "a ai an ang ao ba bai ban bang bao bei ben beng bi bian biao bie bin bing bo bu ca cai can cang cao ce cen ceng cha chai chan chang chao che chen cheng chi chong chou chu chua chuai chuan chuang chui chun chuo ci cong cou cu cuan cui cun cuo da dai dan dang dao de dei den deng di dia dian diao die ding diu dong dou du duan dui dun duo e ei en eng er fa fan fang fei fen feng fo fou fu ga gai gan gang gao ge gei gen geng gong gou gu gua guai guan guang gui gun guo ha hai han hang hao he hei hen heng hong hou hu hua huai huan huang hui hun huo ji jia jian jiang jiao jie jin jing jiong jiu ju juan jue jun ka kai kan kang kao ke ken keng kong kou ku kua kuai kuan kuang kui kun kuo la lai lan lang lao le lei leng li lia lian liang liao lie lin ling liu long lou lu luan lue lun luo lv lve ma mai man mang mao me mei men meng mi mian miao mie min ming miu mo mou mu na nai nan nang nao ne nei nen neng ni nian niang niao nie nin ning niu nong nou nu nuan nue nuo nv nve o ou pa pai pan pang pao pei pen peng pi pian piao pie pin ping po pou pu qi qia qian qiang qiao qie qin qing qiong qiu qu quan que qun ran rang rao re ren reng ri rong rou ru rua ruan rui run ruo sa sai san sang sao se sen seng sha shai shan shang shao she shei shen sheng shi shou shu shua shuai shuan shuang shui shun shuo si song sou su suan sui sun suo ta tai tan tang tao te teng ti tian tiao tie ting tong tou tu tuan tui tun tuo wa wai wan wang wei wen weng wo wu xi xia xian xiang xiao xie xin xing xiong xiu xu xuan xue xun ya yan yang yao ye yi yin ying yo yong you yu yuan yue yun za zai zan zang zao ze zei zen zeng zha zhai zhan zhang zhao zhe zhei zhen zheng zhi zhong zhou zhu zhua zhuai zhuan zhuang zhui zhun zhuo zi zong zou zu zuan zui zun zuo"
+local syl_set, syl_pre = {}, {}
+for w in SYL:gmatch("%S+") do
+  syl_set[w] = true
+  for i = 1, #w - 1 do syl_pre[str_sub(w, 1, i)] = true end
+end
+
+local function looks_like_pinyin(s)
+  local n = #s
+  if n == 0 then return true end
+  local function walk(i)
+    if i > n then return true end
+    for len = 1, 6 do
+      local j = i + len - 1
+      if j > n then break end
+      if syl_set[str_sub(s, i, j)] and walk(j + 1) then return true end
+    end
+    -- 剩下的整段都算「还没打完的音节前缀」（如 wom 的 m）
+    local rest = str_sub(s, i)
+    if #rest <= 5 and syl_pre[rest] then return true end
+    return false
+  end
+  return walk(1)
 end
 
 function M.func(input, seg, env)
-  -- 临时拼音段（recognizer 的 ^z[a-z]+$，tag 为 keke_pinyin）归拼音翻译器管：
-  -- 万能Z 不参与，否则拼音菜单里会混进五笔万能Z 候选，首次还会把兜底全表拉进内存。
+  -- 临时拼音段（recognizer 的 ^z[a-z]+$，tag 为 keke_pinyin）默认归拼音翻译器管，
+  -- 免得拼音菜单里混进五笔候选。但这个正则把 zlwu 这类「z + 五笔码」也一起吞了，
+  -- 结果就是空码。所以只放行一种情况：z 打头、后面那串切不成拼音 —— 那用户要的
+  -- 就是万能 Z。这时候选压到 8 条、注释加「万能Z ·」，排在拼音候选后面。
   local ok_tag, is_pinyin = pcall(function() return seg:has_tag("keke_pinyin") end)
-  if ok_tag and is_pinyin then return end
+  local pinyin_cap = nil
+  if ok_tag and is_pinyin then
+    if #input < 3 then return end                          -- zw 这种短串仍归拼音
+    if looks_like_pinyin(str_sub(input, 2)) then return end -- wom/wo/ni… 是拼音，不抢
+    pinyin_cap = 8
+  end
 
   prepare(env)
   local context = env.engine.context
@@ -463,14 +585,7 @@ function M.func(input, seg, env)
   end
   if not context:get_option("fuzzy_z") then
     -- 关掉万能Z：释放索引和兜底表
-    if next(idx_cache) ~= nil then idx_cache = {} end
-    if env.loaded or next(static_global_dicts) ~= nil then
-      env.dict_map = nil
-      env.loaded = false
-      static_global_dicts = {}
-      dict_already_loaded = false
-      collectgarbage("step", 200)
-    end
+    release_all(env, true)
     return
   end
   -- 英文态不做模糊查询
@@ -507,14 +622,15 @@ function M.func(input, seg, env)
   local nm = 0
 
   -- 按码长配额 + 常用层优先，让反查覆盖到多码常用字；带字母的查询不配额
+  local maxm = pinyin_cap or MAX_MATCHES
   local span = max_len - input_len + 1
-  local per_len = (input == "z") and math.ceil(MAX_MATCHES / span) or MAX_MATCHES
+  local per_len = (input == "z") and math.ceil(maxm / span) or maxm
   local len_cnt = scratch.len_cnt
   if not len_cnt then len_cnt = {}; scratch.len_cnt = len_cnt end
   for k in pairs(len_cnt) do len_cnt[k] = nil end
 
   local function budget_full(l)
-    return (len_cnt[l] or 0) >= per_len or nm >= MAX_MATCHES
+    return (len_cnt[l] or 0) >= per_len or nm >= maxm
   end
 
   -- 取一条编码下的候选；只收 tier 在 [lo, hi] 区间内的
@@ -560,7 +676,7 @@ function M.func(input, seg, env)
 
   local tier_passes = { { 1, 1 }, { 2, 3 } }
   for len = input_len, max_len do
-    if nm >= MAX_MATCHES then break end
+    if nm >= maxm then break end
     if (len_cnt[len] or 0) < per_len then
       local codes = get_expanded_codes(input .. str_rep("z", len - input_len))
       for _, tr in ipairs(tier_passes) do
@@ -583,9 +699,10 @@ function M.func(input, seg, env)
     return mc[a] < mc[b]
   end)
 
+  local prefix = (pinyin_cap and "万能Z · ") or ""
   for i = 1, nm do
     local k = order[i]
-    yield(Candidate("table", seg.start, seg._end, mw[k], "[" .. mc[k] .. "]"))
+    yield(Candidate("table", seg.start, seg._end, mw[k], prefix .. "[" .. mc[k] .. "]"))
   end
   for i = nm + 1, #order do order[i] = nil end
   collectgarbage("step", 60)

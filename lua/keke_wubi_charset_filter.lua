@@ -196,6 +196,33 @@ local function is_common(cp)
   return false
 end
 
+-- 给候选挂注释。librime-lua 各版本里 filter 拿到的候选（ShadowCandidate）
+-- 对 comment 的写入行为不一致：有的版本能改，有的版本只读、赋值被静默忽略，
+-- 所以这里改成「重建一个候选再放行」，两种版本都能显示。
+local function get_comment(entry)
+  local ok, c = pcall(function() return entry.comment end)
+  if ok and c ~= nil then return tostring(c) end
+  return ""
+end
+
+local function retag(entry, comment)
+  if not comment or comment == "" then return entry end
+  -- 先直接写，写完回读校验：能写进去（Phrase / SimpleCandidate）就保留原候选，
+  -- 不破坏词条信息；写不进去（ShadowCandidate 的 comment 在 C++ 侧只认
+  -- Phrase/SimpleCandidate，其余类型赋值被静默丢弃）才重建一个候选顶上。
+  local wrote = pcall(function() entry.comment = comment end)
+  if wrote then
+    local now = nil
+    pcall(function() now = entry.comment end)
+    if now == comment then return entry end
+  end
+  local s = entry.start or 0
+  local e = entry._end or entry.finish or s
+  local ok, cand = pcall(function() return Candidate(entry.type, s, e, entry.text, comment) end)
+  if ok and cand ~= nil then return cand end
+  return entry
+end
+
 local function keke_wubi_charset_filter(input, env)
   local ctx = env.engine.context
   -- 英文提示模式直接放行（候选均为 ASCII）
@@ -208,6 +235,9 @@ local function keke_wubi_charset_filter(input, env)
   -- ` 键一次性引导：本次组字临时只查生僻字，上屏后清零
     local rare_once = ctx:get_option("keke_rare_once")
     -- 临时生僻字：只检索 8105 之外的单字（等价于原来的 rare 白名单，但不再读词库文件）
+    -- 候选窗常驻提示：第 1 条写「临时生僻」，其余每条挂「生僻」，
+    -- 一眼就能看出还停在引导态（退出：Esc / 再按 ` / 上屏 / 编码删空）
+    local rare_out = 0
     for entry in input:iter() do
         if rare_once then
             local text = entry.text
@@ -215,13 +245,10 @@ local function keke_wubi_charset_filter(input, env)
             if n == 1 then
                 local okc, cp = pcall(utf8_codepoint, text)
                 if okc and cp and not is_common(cp) then
-                    pcall(function()
-                        local old = entry.comment or ""
-                        if not old:find("生僻", 1, true) then
-                            entry.comment = old == "" and "〔生僻〕" or (old .. " 〔生僻〕")
-                        end
-                    end)
-                    yield(entry)
+                    local old = get_comment(entry)
+                    local tag = (rare_out == 0) and "临时生僻" or "生僻"
+                    rare_out = rare_out + 1
+                    yield(retag(entry, (old ~= "") and (tag .. " · " .. old) or tag))
                 end
             end
         elseif is_extended then
@@ -231,12 +258,10 @@ local function keke_wubi_charset_filter(input, env)
       if n == 1 then                    -- utf8.len 遇到损坏 UTF-8 返回 nil，不能直接比较
         local okc, cp = pcall(utf8_codepoint, text)  -- 损坏 UTF-8 时 codepoint 会抛错
         if okc and cp and not is_common(cp) then
-          pcall(function()
-            local old = entry.comment or ""
-            if not old:find("生僻", 1, true) then
-              entry.comment = old == "" and "〔生僻〕" or (old .. " 〔生僻〕")
-            end
-          end)
+          local old = get_comment(entry)
+          if not old:find("生僻", 1, true) then
+            entry = retag(entry, old == "" and "〔生僻〕" or (old .. " 〔生僻〕"))
+          end
         end
       end
       yield(entry)                    -- 支持生僻字：全部放行，只给生僻字加标记

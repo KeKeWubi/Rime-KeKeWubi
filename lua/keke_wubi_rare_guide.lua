@@ -4,7 +4,7 @@
 -- 退出路径总览：
 --   1) 上屏           → commit_notifier 里立即复位
 --   2) Esc            → 清屏 + 复位 + 不输出
---   3) Backspace      → 复位（删字仍由 editor 处理）
+--   3) Backspace      → 只删字，不复位；删空了才复位（删字仍由 editor 处理）
 --   4) 空输入连按 ``   → 复位 + 输出全角「｀」
 --   5) 空输入空格/回车 → 复位（键不吞，交给后续处理）
 --   6) 上屏后再按首键  → 自愈兜底（notifier 不可用时也不会误过滤）
@@ -22,7 +22,6 @@ local KEY_CR        = 0x0d     -- ASCII CR，少数前端会送
 local KC_RETURN     = 0xff0d   -- XK_Return（主回车键的真实键码）
 local KC_KP_ENTER   = 0xff8d   -- XK_KP_Enter（小键盘回车）
 
-local BACKSPACE_EXITS = true
 
 local OPT_RARE = "keke_rare_once"
 
@@ -181,10 +180,12 @@ function M.func(key, env)
       return kNoop
     end
 
-    -- Backspace：退出引导态，删字仍交给 editor
-    if BACKSPACE_EXITS and is_backspace(code, repr) then
-      if rare then exit_rare(env, ctx) end
+    -- Backspace：只删字，不退出引导态（删字仍交给 editor）
+    if is_backspace(code, repr) then
+      if rare and #input <= 1 then exit_rare(env, ctx) end   -- 删空了才复位
       env.__rare_dbl = false
+      -- 记下「删完之后」的组字串，别让上屏自愈把一按退格误判成已上屏
+      env.__rare_guide_last_input = (#input > 1) and input:sub(1, -2) or ""
       return kNoop
     end
 
