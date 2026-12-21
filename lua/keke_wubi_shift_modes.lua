@@ -1,5 +1,5 @@
--- 可可五笔 Shift 英文双模式 （对应可可五笔官网"第七招 Shift切换英文"）
--- keke_wubi_shift_modes.lua  （lua_processor，需放在 processors 最顶部）
+-- 可可五笔 Shift 英文双模式（对应可可五笔官网"第七招 Shift切换英文"）
+-- keke_wubi_shift_modes.lua（lua_processor，需放在 processors 最顶部）
 
 local DEBUG = false
 
