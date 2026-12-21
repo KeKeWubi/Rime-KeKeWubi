@@ -182,7 +182,7 @@ end
 
 -- ===== 人民币大写：分号态下第一个字符是数字，这一串就当金额 =====
 -- 只吃数字和一个小数点；出现别的字符（第二个小数点、-、:、字母）自动退出，
--- 退回普通英文直通、原样累积。空格上屏大写，回车照旧上屏原数字。
+-- 退回普通英文直通、原样累积。空格上屏大写，主键上的回车照旧上屏原数字。
 local function rmb_mode(s)
   if not RMB or s == "" then return false end
   if not s:match("^%d") then return false end
