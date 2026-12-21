@@ -144,6 +144,14 @@ local function direct_char(key, code)
   local shifted = false
   pcall(function() shifted = key:shift() == true end)
   if code == KEY_SPACE then return " " end
+  -- 小键盘：XK_KP_0..XK_KP_9 = 0xffb0..0xffb9，XK_KP_Decimal = 0xffae
+  -- 必须在本处理器里消化，不能靠 key_binder 中转：分号态 ascii_mode=true 且组字为空，
+  -- librime 的 ascii_composer 会先 return kRejected 掐断整条处理器链。
+  if code >= 0xffb0 and code <= 0xffb9 then
+    return string.char(0x30 + (code - 0xffb0))
+  end
+  if code == 0xffae then return "." end          -- 小键盘小数点
+  if code == 0xffac then return "." end          -- 少数前端上报名为 XK_KP_Separator
   if code >= 0x30 and code <= 0x39 then          -- 数字 0-9：累积，不再当选词键
     local ch = string.char(code)
     if shifted then
@@ -239,13 +247,18 @@ local function processor_impl(key, env)
         return kAccepted
       end
 
-      -- Enter：整串原样上屏并回中文（唯一的上屏出口）
+      -- Enter：整串上屏并回中文（唯一的上屏出口）
+      -- 小键盘回车（XK_KP_Enter = 0xff8d）：按人民币大写上屏（打数字时手不用离开小键盘）
+      -- 主回车（0xff0d / 0x0d）：照旧原样上屏
       if is_return(code) then
         if input == "" then
           exit_semi_en(ctx, env)
           return kNoop
         end
         local text = input
+        if code == 0xff8d then
+          text = rmb_text(input) or input     -- 非纯数字/大写库缺失时回落为原样
+        end
         exit_semi_en(ctx, env)      -- 先回中文：清状态、清组字
         commit_text(env, text)      -- 再上屏，上屏这一刻已经是中文态
         return kAccepted

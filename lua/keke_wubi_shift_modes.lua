@@ -17,7 +17,10 @@ local XK_Escape    = 0xff1b
 
 -- 少数前端/RimeProcessKey 会把功能键按 ASCII 码传进来，这里一并认下
 local is_escape    = function(c) return c == XK_Escape or c == 0x1b end
-local is_return    = function(c) return c == XK_Return or c == 0x0d end
+-- 小狼毫 0.15 起把小键盘回车改报 XK_KP_Enter(0xff8d)，必须一并认下
+local is_return    = function(c)
+  return c == XK_Return or c == 0x0d or c == 0xff8d
+end
 local is_backspace = function(c) return c == XK_BackSpace or c == 0x08 end
 
 local OPT_LETTER = "keke_letter_mode"   -- 英文直通模式标记
@@ -374,6 +377,9 @@ local function processor_impl(key, env)
     end
     return kAccepted                             -- 吞掉，不污染输入
   end
+
+  -- 小键盘 1-9 = 0xffb1..0xffb9，与主键盘等价
+  if code >= 0xffb1 and code <= 0xffb9 then code = 0x30 + (code - 0xffb0) end
 
   if code >= 0x31 and code <= 0x39 then          -- 数字 1-9：选当前页第 n 个候选
     if input == "" then return kNoop end         -- 没在组字：数字直通给应用
