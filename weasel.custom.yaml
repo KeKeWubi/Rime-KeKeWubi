@@ -1,12 +1,14 @@
+# 颜色格式 ABGR(0xAABBGGRR)
+# 字体、横竖排为全局 style 设置，不随配色切换。
 patch:
-  style/font_face: "Microsoft YaHei, 可可(CJK扩展C-G), 可可(CJK扩展A-B)"
-  # 默认启用 Knight 可可五笔 皮肤，追加到系统配色，不影响系统自带的配色方案
-  style/color_scheme: KeKe
+  style/font_face: "Microsoft YaHei, 可可A, 可可B, SimSun-ExtB"
+  # 默认启用 KeKeKnight 可可五笔 复刻皮肤。本文件中的配色追加到系统配色
+  style/color_scheme: KeKeKnight
   style/horizontal: false      # true=横排；false=竖排
   preset_color_schemes/+:
-    KeKe:
-      name: 可可五笔默认
-      author: 苏轲
+    KeKeKnight:
+      name: 可可五笔 - 默认
+      author: 苏轲 <iSuke@msn.com>
       back_color: 0x000000
       shadow_color: 0x000000
       border_color: 0x160042FF
@@ -29,3 +31,29 @@ patch:
       candidate_shadow_color: 0x00000000
       prevpage_color: 0x80ff80
       nextpage_color: 0x80ff80
+
+    KeKeMetro:
+      name: 可可五笔 - Win8 Metro
+      author: 苏轲 <iSuke@msn.com>
+      back_color: 0xFFFFFF
+      shadow_color: 0x00000000
+      border_color: 0x770FCDFF
+      text_color: 0x1169FD
+      hilited_text_color: 0x116AFD
+      hilited_back_color: 0x00000000
+      hilited_shadow_color: 0x00000000
+      hilited_mark_color: 0x0261FD
+      hilited_candidate_label_color: 0x116AFD
+      hilited_candidate_text_color: 0x116AFD
+      hilited_comment_text_color: 0x116AFD
+      hilited_candidate_back_color: 0x00000000
+      hilited_candidate_border_color: 0x00000000
+      hilited_candidate_shadow_color: 0x00000000
+      label_color: 0xFF9109
+      candidate_text_color: 0xFF9109
+      comment_text_color: 0xFF9109
+      candidate_back_color: 0xFFFFFF
+      candidate_border_color: 0x00000000
+      candidate_shadow_color: 0x00000000
+      prevpage_color: 0xFF9109
+      nextpage_color: 0xFF9109
