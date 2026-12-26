@@ -21,8 +21,8 @@ encoder:
       formula: "AaBaCaZa"
 ...
 工	a	999
-七	a
-苏	a
+七	a	999
+苏	a	999
 式	aa	999
 工	aa
 戒	aa
@@ -67,9 +67,9 @@ encoder:
 茂	adx	999
 茏	adx
 莽	ady
-菜	ae	999
-苏	ae	300
-功	ae	300
+菜	ae
+苏	ae
+功	ae	999
 散	ae
 莩	aeb
 荔	aee
@@ -204,6 +204,7 @@ encoder:
 世	an	999
 艺	an	999
 巨	an	999
+苠	ana
 艺	anb	999
 巨	and	999
 蔚	anf
@@ -211,7 +212,6 @@ encoder:
 薜	ank
 贳	anm
 蕊	ann	999
-苠	ann
 世	anv	999
 蓼	anw
 荩	any
@@ -795,7 +795,6 @@ encoder:
 碇	dpg
 达	dpi	999
 碗	dpq	999
-牵	dpr
 牵	dpt	999
 砣	dpx
 克	dq	999
@@ -1497,11 +1496,11 @@ encoder:
 丽	gmy	999
 与	gn	999
 瓦	gn
+珉	gna
 琚	gnd
 与	gng
 瑕	gnh
 瓦	gnn	999
-珉	gnn
 来	go	999
 恶	go
 灭	go
@@ -1682,10 +1681,10 @@ encoder:
 贞	hm
 卣	hmn
 卢	hn	999
+眠	hna	999
 瞰	hnb
 鼎	hnd	999
 凹	hnm
-眠	hnn	999
 鸬	hnq
 卢	hnr	999
 瞩	hnt	999
@@ -1916,12 +1915,12 @@ encoder:
 涔	imw
 泥	in	999
 汤	in
+泯	ina
 潺	inb
 漏	inf	999
 渥	ing
 湄	inh
 涮	inm
-泯	inn
 汤	inr	999
 泌	int
 濯	inw
@@ -2852,11 +2851,11 @@ encoder:
 婴	mmv	999
 岂	mn	999
 凯	mn
+岷	mna
 岂	mnb	999
 嵋	mnh
 剀	mnj
 觊	mnm
-岷	mnn
 凯	mnw	999
 赆	mny
 赃	mo	999
@@ -3058,7 +3057,6 @@ encoder:
 己	nn
 书	nn
 快	nn
-民	nna
 巽	nna
 己	nng	999
 尸	nng
@@ -3862,7 +3860,6 @@ encoder:
 掇	rcc
 掺	rcd
 捅	rce
-择	rcf
 择	rcg	999
 反	rci	999
 抬	rck	999
@@ -4010,6 +4007,7 @@ encoder:
 扬	rn
 扭	rn
 拨	rn
+抿	rna
 掘	rnb	999
 气	rnb
 氖	rnb
@@ -4026,7 +4024,6 @@ encoder:
 氤	rnl
 氙	rnm
 扎	rnn	999
-抿	rnn
 氮	rno
 扬	rnr	999
 所	rnr
@@ -5704,13 +5701,13 @@ encoder:
 幻	xn
 纠	xn
 弓	xn
+缗	xna
 弓	xng
 纠	xnh	999
 纽	xnh
 幻	xnn	999
 纪	xnn
 母	xnn
-缗	xnn
 缪	xnw
 继	xo	999
 缠	xo

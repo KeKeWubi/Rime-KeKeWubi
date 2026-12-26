@@ -18456,7 +18456,7 @@ use_preset_vocabulary: false
 畞	flqy
 𫭽	flqy
 𡐛	flrh
-㔹	flt
+㔹	flt	999
 㘦	flt
 𡌨	fltf
 𡌨	flth
@@ -19141,7 +19141,7 @@ use_preset_vocabulary: false
 塓	fpjw
 𢣞	fpjy
 𤬗	fpjy
-迀	fpk
+迀	fpk	999
 辻	fpk
 𢌗	fpk
 𣫗	fpkc
@@ -32329,7 +32329,7 @@ use_preset_vocabulary: false
 𣉍	jlge
 𧓘	jlgf
 𣰱	jlgj
-䖬	jlh
+䖬	jlh	999
 蛼	jlh
 𧎖	jliy
 𣅼	jlj
@@ -45686,7 +45686,7 @@ use_preset_vocabulary: false
 𦒖	nlaw
 𢤛	nlcx
 𢤇	nlcy
-屇	nld
+屇	nld	999
 乪	nld
 𢛅	nldg
 𢙫	nldg
@@ -58921,7 +58921,7 @@ use_preset_vocabulary: false
 𢱙	rbyw
 扱	rbyy
 𢩴	rbyy
-拚	rcah
+拚	rcah	999
 𢶚	rcah
 𪠭	rcbg
 𨞲	rcbh
@@ -84695,7 +84695,7 @@ use_preset_vocabulary: false
 緅	xbcy
 𮉪	xbcy
 𪪿	xbcy
-䌺	xbg
+䌺	xbg	999
 䋙	xbg
 𥾌	xbg
 𦀩	xbgc

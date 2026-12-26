@@ -461,10 +461,7 @@ use_preset_vocabulary: false
 苦情	adng
 藏书	adnn
 项羽	adnn
-茂	adnt
-藏	adnt
 基础性	adnt
-茂	adny
 苦恼	adny
 苦心	adny
 藏	adny
@@ -842,7 +839,6 @@ use_preset_vocabulary: false
 芏	aff	999
 巨无霸	affa
 某地	affb
-鞋	afff
 葑	afff
 七十二	affg
 甘露	affk
@@ -885,8 +881,6 @@ use_preset_vocabulary: false
 蕾	aflf
 某甲	aflh
 七十四	aflh
-勒	afln
-勒	aflt
 萳	afmf
 区域网	afmr
 贰	afmy
@@ -958,7 +952,6 @@ use_preset_vocabulary: false
 劳动人民	afwn
 荒无人烟	afwo
 爇	afwo
-鞭	afwq
 恭喜你	afwq
 东南风	afwr
 甘休	afws
@@ -1342,7 +1335,6 @@ use_preset_vocabulary: false
 萍	aigf
 藩王	aigg
 落下	aigh
-萍	aigh
 东亚	aigo
 东晋	aigo
 黄粱一梦	aigs
@@ -2167,7 +2159,6 @@ use_preset_vocabulary: false
 黄帝	amyu
 英文	amyy
 英方	amyy
-巩	amyy
 苠	anab
 蔬菜	anae
 巨著	anaf
@@ -2236,7 +2227,6 @@ use_preset_vocabulary: false
 勚	anme
 巨幅	anmh
 贳	anmu
-苠	anna
 甘心情愿	annd
 世情	anng
 恐惧心理	anng
@@ -2684,7 +2674,6 @@ use_preset_vocabulary: false
 茆	aqtb
 匹敌	aqtd
 获知	aqtd
-获	aqtd
 警务	aqte
 警告	aqtf
 敬告	aqtf
@@ -3475,7 +3464,6 @@ use_preset_vocabulary: false
 蘖	awns
 革命性	awnt
 共性	awnt
-薛	awnu
 花屏	awnu
 恭	awnu
 苟全性命	awnw
@@ -3817,7 +3805,6 @@ use_preset_vocabulary: false
 荒疏	aynh
 荒	aynk	999
 工商局	aynn
-荒	aynq
 蓄谋已久	aynq
 芦	aynr
 蓄发	aynt
@@ -5778,7 +5765,6 @@ use_preset_vocabulary: false
 险乎	bwtu
 阶乘	bwtu
 坠入	bwty
-除	bwty
 聚众斗殴	bwua
 附逆	bwub
 附送	bwud
@@ -5970,8 +5956,6 @@ use_preset_vocabulary: false
 戏照	cajv
 戏路	cakh
 劲吹	cakq
-劲	caln
-劲	calt
 戏曲	cama
 马鞍山	camm
 戏剧	cand
@@ -8205,7 +8189,6 @@ use_preset_vocabulary: false
 大不一样	ddgs
 奄奄一息	ddgt
 大麦	ddgt
-碱	ddgt
 夏威夷	ddgx
 左右开弓	ddgx
 大班	ddgy
@@ -9481,7 +9464,6 @@ use_preset_vocabulary: false
 感召	dgvk
 三刀	dgvn
 三九	dgvt
-威	dgvt
 石女	dgvv
 厨娘	dgvy
 威	dgvy
@@ -9776,14 +9758,12 @@ use_preset_vocabulary: false
 不深	dhip
 在学	dhip
 夏河	dhis
-戚	dhit
 不少	dhit
 存活	dhit
 丰润	dhiu
 不当	dhiv
 还没	dhiw
 不渝	dhiw
-戚	dhiy
 不济	dhiy
 破浪	dhiy
 破晓	dhja
@@ -10989,9 +10969,7 @@ use_preset_vocabulary: false
 不愉快	dnnn
 成书	dnnn
 大局已定	dnnp
-成	dnnt
 成性	dnnt
-成	dnny
 成心	dnny
 灰飞烟灭	dnog
 成数	dnov
@@ -11279,7 +11257,6 @@ use_preset_vocabulary: false
 牵挂	dprf
 不容抵赖	dprg
 牵扯	dprh
-牵	dprh
 牵制	dprm
 研究所	dprn
 不客气	dprn
@@ -12080,7 +12057,6 @@ use_preset_vocabulary: false
 龙门阵	dubl
 厥	dubw
 有产阶级	dubx
-磋	duda
 夺门而出	dudb
 有头有脸	dude
 磁砖	dudf
@@ -13221,7 +13197,6 @@ use_preset_vocabulary: false
 脱胎换骨	eerm
 胁制	eerm
 胁迫	eerp
-貌	eerq
 月的	eerq
 月白	eerr
 遥遥相对	eesc
@@ -13440,9 +13415,7 @@ use_preset_vocabulary: false
 悬吊	egkm
 且听	egkr
 悬置	eglf
-助	egln
 助困	egls
-助	eglt
 悬崖	egmd
 肺	egmh
 县内	egmw
@@ -14732,7 +14705,6 @@ use_preset_vocabulary: false
 办到	ewgc
 服从于	ewgf
 脸	ewgg
-脸	ewgi
 办理	ewgj
 肌理	ewgj
 腧	ewgj
@@ -14862,7 +14834,6 @@ use_preset_vocabulary: false
 爱词霸	eyfa
 脉动	eyfc
 脑干	eyfg
-脏	eyfg
 胶南	eyfm
 脑壳	eyfp
 腾讯元宝	eyfp
@@ -15054,7 +15025,6 @@ use_preset_vocabulary: false
 塔	fawk
 专项合同	fawm
 规范化	fawx
-截	fawy
 地区经济	faxi
 过节费	faxj
 霰弹	faxu
@@ -15340,8 +15310,6 @@ use_preset_vocabulary: false
 盍	fclf
 直通车	fclg
 动车	fclg
-动	fclt
-劫	fclt
 云图	fclt
 运输	fclw
 云崖	fcmd
@@ -15589,7 +15557,6 @@ use_preset_vocabulary: false
 地矿局	fdnn
 地不怕	fdnr
 志在必得	fdnt
-城	fdnt
 震惊	fdny
 城	fdny
 博大精深	fdoi
@@ -16152,7 +16119,6 @@ use_preset_vocabulary: false
 二流	fgiy
 雨滴	fgiy
 干流	fgiy
-坏	fgiy
 雨蝶	fgja
 云开日出	fgjb
 干旱	fgjf
@@ -16378,10 +16344,8 @@ use_preset_vocabulary: false
 直营	fhap
 武警	fhaq
 起获	fhaq
-越	fhat
 起薪	fhau
 真切	fhav
-越	fhay
 直陈	fhba
 起子	fhbb
 韩非子	fhbb
@@ -17587,7 +17551,6 @@ use_preset_vocabulary: false
 南粤	fmtl
 献身	fmtm
 嘉峪关	fmud
-献	fmud
 南头	fmud
 南关	fmud
 南拳	fmud
@@ -19100,7 +19063,6 @@ use_preset_vocabulary: false
 霉	ftxu	999
 教给	ftxw
 都比	ftxx
-霉	ftxy
 考试	ftya
 教育	ftyc
 考证	ftyg
@@ -22914,7 +22876,6 @@ use_preset_vocabulary: false
 政以贿成	gnmd
 与民同乐	gnmt
 玘	gnn
-珉	gnna
 瓦屋	gnng
 静悄悄	gnni
 开发性	gnnt
@@ -22959,7 +22920,6 @@ use_preset_vocabulary: false
 殖民统治	gnxi
 开发费	gnxj
 一以贯之	gnxp
-瓦	gnyn
 副书记	gnyn
 瓦房	gnyn
 理屈词穷	gnyp
@@ -23353,7 +23313,6 @@ use_preset_vocabulary: false
 殡殓	gqgq
 万象更新	gqgu
 歹毒	gqgx
-残	gqgy
 残虐	gqha
 死皮	gqhc
 迈上	gqhg
@@ -24494,7 +24453,6 @@ use_preset_vocabulary: false
 互设	gxyw
 互访	gxyy
 互谅	gxyy
-毒	gxyy
 开放式	gyaa
 开斋节	gyab
 琼斯	gyad
@@ -25368,7 +25326,6 @@ use_preset_vocabulary: false
 止境	hhfu
 目击	hhgb
 止于	hhgf
-上	hhgg
 止	hhgg
 上上下下	hhgg
 频带	hhgk
@@ -25809,7 +25766,6 @@ use_preset_vocabulary: false
 肯尼迪	hnmp
 兕	hnmq
 颅内	hnmw
-眠	hnna
 悲剧性	hnnt
 鸬	hnqg
 鼎铛	hnqi
@@ -26518,7 +26474,6 @@ use_preset_vocabulary: false
 洪荒之力	iape
 济世之才	iapf
 潆	iapi
-涝	iapl
 举世罕见	iapm
 泄密	iapn
 洪灾	iapo
@@ -26721,7 +26676,6 @@ use_preset_vocabulary: false
 汉城	icfd
 涌起	icfh
 汉武	icfh
-泽	icfh
 涌进	icfj
 汉朝	icfj
 汉南	icfm
@@ -27883,11 +27837,9 @@ use_preset_vocabulary: false
 婆娑	ihii
 沾湿	ihij
 小洞	ihim
-濒	ihim
 小学	ihip
 小河	ihis
 小海	ihit
-涉	ihit
 渺	ihit
 波澜	ihiu
 沾染	ihiv
@@ -28906,7 +28858,6 @@ use_preset_vocabulary: false
 江山易帜	imjm
 江山易改	imjn
 尚	imkf
-沿	imkg
 泂	imkg
 测距	imkh
 油路	imkh
@@ -29107,7 +29058,6 @@ use_preset_vocabulary: false
 漏网	inmr
 汜	inn	999
 深发展	inna
-泯	inna
 汛情	inng
 赏心悦目	innh
 泌尿	inni
@@ -30755,7 +30705,6 @@ use_preset_vocabulary: false
 津城	ivfd
 淄博	ivfg
 泪如雨下	ivfg
-津	ivfh
 当真	ivfh
 当朝	ivfj
 汝南	ivfm
@@ -31073,7 +31022,6 @@ use_preset_vocabulary: false
 没缘	iwxx
 泠	iwyc
 浴衣	iwye
-誉	iwyf
 雀	iwyf
 淮	iwyg
 浛	iwyk
@@ -31164,7 +31112,6 @@ use_preset_vocabulary: false
 淯	iyce
 流	iyck
 鎏	iycq
-流	iycq
 㳘	iycq
 澈	iyct
 瑬	iycy
@@ -34903,7 +34850,6 @@ use_preset_vocabulary: false
 中彩	khes
 踩	khes
 踢腾	kheu
-蹈	khev
 跑腿	khev
 嘴脸	khew
 路霸	khfa
@@ -34978,7 +34924,6 @@ use_preset_vocabulary: false
 踏平	khgu
 中毒	khgx
 遗毒	khgx
-践	khgy
 跟班	khgy
 中班	khgy
 路虎	khha
@@ -35063,7 +35008,6 @@ use_preset_vocabulary: false
 跑跑	khkh
 足足	khkh
 路口	khkk
-中	khkl
 遗嘱	khkn
 咔嚓	khkp
 中听	khkr
@@ -35328,7 +35272,6 @@ use_preset_vocabulary: false
 中级	khxb
 跳级	khxb
 路经	khxc
-嘴	khxe
 路线	khxf
 中线	khxf
 跳线	khxf
@@ -35782,7 +35725,6 @@ use_preset_vocabulary: false
 中国电信	kljw
 喟叹	klkc
 啰嗦	klkf
-咖	klkg
 呷哺	klkg
 吊胃口	klkk
 嘿嘿	klkl
@@ -35858,7 +35800,6 @@ use_preset_vocabulary: false
 啁啾	kmkt
 吊唁	kmky
 吊车	kmlg
-勋	kmlt
 嘤	kmmv
 吊臂	kmnk
 勋业	kmog
@@ -37363,7 +37304,6 @@ use_preset_vocabulary: false
 墨翟	lfnw
 黑心	lfny
 转	lfny
-默	lfod
 黩	lfod
 黝	lfoe
 黪	lfoe
@@ -38093,7 +38033,6 @@ use_preset_vocabulary: false
 回帖	lkmh
 圆	lkmi
 回购	lkmq
-贺	lkmu
 回赠	lkmu
 回民	lkna
 回屋	lkng
@@ -38132,7 +38071,6 @@ use_preset_vocabulary: false
 回想	lksh
 回档	lksi
 圆梦	lkss
-架	lksu
 辑要	lksv
 圆柱	lksy
 回校	lksy
@@ -38801,7 +38739,6 @@ use_preset_vocabulary: false
 圈地	lufb
 团总支	lufc
 囚首垢面	lufd
-畔	lufh
 畔	lugh
 轻装上阵	luhb
 圈点	luhk
@@ -39562,7 +39499,6 @@ use_preset_vocabulary: false
 周六	mfyw
 同期	mgad
 岍	mgah
-赋	mgah
 败下阵来	mgbg
 由表及里	mgbj
 同出	mgbm
@@ -40115,7 +40051,6 @@ use_preset_vocabulary: false
 觊	mnmq
 同心同德	mnmt
 屺	mnn	999
-岷	mnna
 岂敢	mnnb
 同心戮力	mnne
 凯悦	mnnu
@@ -40240,7 +40175,6 @@ use_preset_vocabulary: false
 见钱眼开	mqhg
 见光	mqig
 峋	mqjg
-刚	mqjh
 刿	mqjh
 岣	mqkg
 巉	mqky
@@ -42390,11 +42324,9 @@ use_preset_vocabulary: false
 懒懒散散	nnaa
 必居其一	nnag
 居心叵测	nnai
-愍	nnan
 已获	nnaq
 居民区	nnar
 快攻	nnat
-民	nnav
 巽	nnaw
 局子	nnbb
 书函	nnbi
@@ -46642,7 +46574,6 @@ use_preset_vocabulary: false
 宗派	pfir
 宗	pfiu
 守时	pfjf
-塞	pfjf
 宗师	pfjg
 客运量	pfjg
 冠冕	pfjq
@@ -48331,7 +48262,6 @@ use_preset_vocabulary: false
 初衷	puyk
 初识	puyk
 实训	puyk
-裤	puyl
 实词	puyn
 初恋	puyo
 实施	puyt
@@ -48529,7 +48459,6 @@ use_preset_vocabulary: false
 宴会厅	pwds
 穿帮	pwdt
 突厥	pwdu
-突	pwdu
 穷追不舍	pwdw
 突袭	pwdx
 空袭	pwdx
@@ -49082,7 +49011,6 @@ use_preset_vocabulary: false
 视乎	pytu
 神往	pyty
 礼券	pyud
-祥	pyud
 神拳	pyud
 祥	pyug
 视差	pyug
@@ -50087,7 +50015,6 @@ use_preset_vocabulary: false
 鿏	qgty
 名列前茅	qgua
 鱼头	qgud
-鲜	qgud
 铺头	qgud
 铗	qgud
 铺装	qguf
@@ -51159,7 +51086,6 @@ use_preset_vocabulary: false
 包管	qntp
 饰物	qntq
 锯条	qnts
-饿	qntt
 铋	qntt
 包乘	qntu
 饿	qnty	999
@@ -51774,7 +51700,6 @@ use_preset_vocabulary: false
 锡林浩特	qsit
 镡	qsjf
 镖师	qsjg
-刹	qsjh
 钉螺	qsjl
 金榜题名	qsjq
 危机四伏	qslw
@@ -53353,7 +53278,6 @@ use_preset_vocabulary: false
 反震	rcfd
 返款	rcff
 抬起	rcfh
-择	rcfh
 掺进	rcfj
 择吉	rcfk
 摊场	rcfn
@@ -53683,7 +53607,6 @@ use_preset_vocabulary: false
 迫在眉睫	rdnh
 振臂	rdnk
 近在咫尺	rdnn
-扰	rdnn
 拒不悔改	rdnn
 势在必行	rdnt
 看不惯	rdnx
@@ -53802,7 +53725,6 @@ use_preset_vocabulary: false
 援用	reeh
 授受	reep
 热腾腾	reeu
-援	refc
 摇动	refc
 拥堵	reff
 打边鼓	refk
@@ -54551,7 +54473,6 @@ use_preset_vocabulary: false
 掉	rhjf
 年里	rhjf
 爬虫	rhjh
-掉	rhjh
 年鉴	rhjt
 年景	rhjy
 扑哧	rhkf
@@ -55580,7 +55501,6 @@ use_preset_vocabulary: false
 氙	rnmj
 所见	rnmq
 癿	rnn
-抿	rnna
 扬剧	rnnd
 气愤	rnnf
 扬眉	rnnh
@@ -55694,7 +55614,6 @@ use_preset_vocabulary: false
 拨	rnty
 摒	rnua
 所闻	rnub
-氧	rnud
 握拳	rnud
 扭送	rnud
 气头	rnud
@@ -57649,7 +57568,6 @@ use_preset_vocabulary: false
 招办	rvew
 招股	rvew
 扫地	rvfb
-挪	rvfb
 抛却	rvfc
 招魂	rvfc
 热土	rvff
@@ -58678,7 +58596,6 @@ use_preset_vocabulary: false
 横祸	sapy
 酸菜鱼	saqg
 杠铃	saqw
-枢	saqy
 柩	saqy
 横排	sarh
 横披	sarh
@@ -61537,7 +61454,6 @@ use_preset_vocabulary: false
 校办	syew
 核办	syew
 西方舆论	syey
-桩	syfg
 术士	syfg
 校址	syfh
 核武	syfh
@@ -62621,7 +62537,6 @@ use_preset_vocabulary: false
 船底	teoq
 舰炮	teoq
 稻米	teoy
-透	tepe
 务农	tepe
 船家	tepg
 舱室	tepg
@@ -62848,7 +62763,6 @@ use_preset_vocabulary: false
 生动地	tffb
 毛坯	tffd
 筀	tfff
-街	tffh
 垂直	tffh
 选址	tffh
 乐颠颠	tffh
@@ -62912,7 +62826,6 @@ use_preset_vocabulary: false
 行动上	tfhg
 移动卡	tfhg
 稙	tfhg
-行	tfhh
 第二步	tfhh
 徒步	tfhh
 特步	tfhh
@@ -64038,7 +63951,6 @@ use_preset_vocabulary: false
 自已	thnn
 臭屎	thno
 鼻屎	thno
-延	thnp
 自愧	thnr
 自发	thnt
 篡改	thnt
@@ -64695,7 +64607,6 @@ use_preset_vocabulary: false
 程	tkgg	999
 种下	tkgh
 千呼万唤	tkgk
-和	tkgl
 和平	tkgu
 积虑	tkha
 种皮	tkhc
@@ -65676,7 +65587,6 @@ use_preset_vocabulary: false
 自留地	tqfb
 敏锐地	tqfb
 移动	tqfc
-衔	tqfh
 移走	tqfh
 移过	tqfp
 臭名远扬	tqfr
@@ -65927,9 +65837,7 @@ use_preset_vocabulary: false
 各抒己见	trnm
 我局	trnn
 委托书	trnn
-我	trnt
 选择性	trnt
-我	trny
 我心	trny
 秩序	troc
 循序	troc
@@ -66974,13 +66882,11 @@ use_preset_vocabulary: false
 第一	txgg
 第五	txgg
 乱弹琴	txgg
-繁	txgi
 繁琐	txgi
 系带	txgk
 利比亚	txgo
 系列	txgq
 繁殖	txgq
-敏	txgt
 千丝万缕	txgx
 系上	txhg
 每餐	txhq
@@ -67092,7 +66998,6 @@ use_preset_vocabulary: false
 系谱	txyu
 第六	txyw
 每夜	txyw
-每	txyy
 篆文	txyy
 往期	tyad
 入邪	tyah
@@ -67701,7 +67606,6 @@ use_preset_vocabulary: false
 送死	udgq
 减	udgy
 头皮	udhc
-着	udhf
 眷	udhf
 头上	udhg
 送上	udhg
@@ -67755,7 +67659,6 @@ use_preset_vocabulary: false
 关山	udmm
 关内	udmw
 关怀	udnd
-翔	udng
 减收	udnh
 头屑	udni
 减慢	udnj
@@ -68555,7 +68458,6 @@ use_preset_vocabulary: false
 差距	ugkh
 半路	ugkh
 差遣	ugkh
-辣	ugki
 竦	ugki
 着哩	ugkj
 瘌	ugkj
@@ -70097,7 +69999,6 @@ use_preset_vocabulary: false
 咨	uqwk	999
 盗	uqwl	999
 资	uqwm	999
-瓷	uqwn
 恣	uqwn
 粢	uqwo
 将你	uqwq
@@ -70488,7 +70389,6 @@ use_preset_vocabulary: false
 瘢	utec
 彦	utee	999
 道贺	utek
-产	utel
 头重脚轻	utel
 颜	utem	999
 亲和力	uten
@@ -71410,11 +71310,9 @@ use_preset_vocabulary: false
 意识形态	uygd
 疰	uygd
 门球	uygg
-辛	uygh
 门下	uygh
 闹事	uygk
 道高一尺	uygn
-六	uygy
 凉皮	uyhc
 门上	uyhg
 门	uyhn
@@ -71512,7 +71410,6 @@ use_preset_vocabulary: false
 门斗	uyuf
 凛冽	uyug
 北京站	uyuh
-辩	uyuh
 凉意	uyuj
 门诊部	uyuk
 门市部	uyuk
@@ -74281,7 +74178,6 @@ use_preset_vocabulary: false
 传回	wflk
 传略	wflt
 传输	wflw
-舆	wflw
 祭典	wfma
 付邮	wfmb
 伟岸	wfmd
@@ -74719,7 +74615,6 @@ use_preset_vocabulary: false
 翕	wgkn
 贫下中农	wgkp
 使唤	wgkq
-使	wgkq
 拿	wgkr
 使	wgkr
 人到中年	wgkr
@@ -76649,7 +76544,6 @@ use_preset_vocabulary: false
 几对	wtcf
 人生观	wtcm
 作难	wtcw
-叙	wtcy
 仫	wtcy
 人生在世	wtda
 八大	wtdd
@@ -76695,7 +76589,6 @@ use_preset_vocabulary: false
 优先考虑	wtfh
 仟	wtfh
 仵	wtfh
-凭	wtfm
 赁	wtfm
 伤筋动骨	wtfm
 几场	wtfn
@@ -76945,7 +76838,6 @@ use_preset_vocabulary: false
 作痛	wtuc
 侨眷	wtud
 任前	wtue
-斜	wtuf
 任重道远	wtuf
 凭着	wtug
 伤病	wtug
@@ -77351,7 +77243,6 @@ use_preset_vocabulary: false
 伊甸	wvql
 贫铀	wvqm
 侵蚀	wvqn
-倪	wvqn
 分包	wvqn
 侵犯	wvqt
 健儿	wvqt
@@ -77525,7 +77416,6 @@ use_preset_vocabulary: false
 华侨城	wwfd
 风风雨雨	wwff
 价款	wwff
-坐	wwff
 人士	wwfg
 偷走	wwfh
 偷越	wwfh
@@ -77554,7 +77444,6 @@ use_preset_vocabulary: false
 佩	wwgh	999
 坐下	wwgh
 从政	wwgh
-俭	wwgi
 欲求	wwgi
 伦理	wwgj
 偷	wwgj
@@ -78106,7 +77995,6 @@ use_preset_vocabulary: false
 储蓄	wyay
 含蓄	wyay
 领子	wybb
-禽	wybc
 领取	wybc
 集聚	wybc
 依随	wybd
@@ -79679,7 +79567,6 @@ use_preset_vocabulary: false
 细线	xlxf
 细纱	xlxi
 缧	xlxi
-辔	xlxk
 细细	xlxl
 细缕	xlxo
 细缝	xlxt
@@ -79775,7 +79662,6 @@ use_preset_vocabulary: false
 母婴	xnmm
 练习册	xnmm
 幻异	xnna
-缗	xnnj
 费尽心思	xnnl
 费尽心机	xnns
 母性	xnnt
@@ -82964,7 +82850,6 @@ use_preset_vocabulary: false
 启明	ynje
 遍野	ynjf
 讯飞星火	ynjo
-鹿	ynjx
 扈	ynkc
 启	ynkd
 永别	ynke
@@ -83088,7 +82973,6 @@ use_preset_vocabulary: false
 肇	yntg	999
 永生	yntg
 启行	yntg
-肇	ynth
 讯息	ynth
 妄自	ynth
 记牌	ynth
@@ -83111,7 +82995,6 @@ use_preset_vocabulary: false
 棨	ynts
 主情造意	yntu
 亥	yntw
-废	ynty
 记入	ynty
 忞	ynu	999
 肩头	ynud
@@ -83143,7 +83026,6 @@ use_preset_vocabulary: false
 亡灵	ynvo
 高屋建瓴	ynvw
 房贷	ynwa
-廖	ynwe
 雇佣	ynwe
 谬	ynwe
 齐心合力	ynwe
@@ -83508,7 +83390,6 @@ use_preset_vocabulary: false
 说实话	ypyt
 言之谆谆	ypyy
 谈锋甚健	yqaw
-底	yqay
 诋	yqay
 夜猫子	yqbb
 诳骗	yqcg
@@ -83826,7 +83707,6 @@ use_preset_vocabulary: false
 放胆	ytej
 施加	ytek
 施力	yten
-诱	ytet
 计生办	ytew
 旅	ytey
 诞生地	ytfb
@@ -83838,7 +83718,6 @@ use_preset_vocabulary: false
 放进	ytfj
 诰	ytfk
 放声	ytfn
-庭	ytfp
 放过	ytfp
 高等教育出版社	ytfp
 诜	ytfq
@@ -84785,7 +84664,6 @@ use_preset_vocabulary: false
 订货会	ywwf
 谁会	ywwf
 卒	ywwf
-鹰	ywwg
 六合	ywwg
 认命	ywwg
 交合	ywwg
@@ -85010,7 +84888,6 @@ use_preset_vocabulary: false
 文理	yygj
 议事	yygk
 文责	yygm
-方	yygn
 该死	yygq
 方	yygt
 亭亭玉立	yygu

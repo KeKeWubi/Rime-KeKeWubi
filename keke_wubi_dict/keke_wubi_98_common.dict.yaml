@@ -21,8 +21,8 @@ encoder:
       formula: "AaBaCaZa"
 ...
 工	a	999
-七	a
-苏	a
+七	a	999
+苏	a	999
 式	aa	999
 工	aa
 藏	aa
@@ -63,10 +63,10 @@ encoder:
 蓁	adw
 葚	adw
 茏	adx
-菜	ae	999
+菜	ae
 苏	ae
 散	ae
-功	ae
+功	ae	999
 莩	aeb
 菔	aeb
 荔	aee
@@ -910,8 +910,8 @@ encoder:
 磅	dyu
 碎	dyw	999
 有	e	999
-用	e	300
-力	e	300
+用	e	999
+力	e	999
 毁	ea
 腊	ea
 肛	ea
@@ -1211,9 +1211,9 @@ encoder:
 雨	fgh
 甘	fgh
 十	fgh
+寸	fgh	999
 垣	fgj
 塥	fgk
-寸	fgl	999
 垭	fgo
 坪	fgu	999
 直	fh	999
@@ -1242,7 +1242,6 @@ encoder:
 示	fi	999
 霄	fie
 霈	fig
-未	fii	999
 示	fiu	999
 墚	fiv
 刊	fj	999
@@ -3716,6 +3715,7 @@ encoder:
 铸	qdt	999
 镣	qdu
 詹	qdw
+𫓧	qdw
 钛	qdy	999
 角	qe	999
 解	qe
@@ -3769,7 +3769,6 @@ encoder:
 鲫	qgv
 鲋	qgw
 鲸	qgy
-𫓧	qgy
 外	qh	999
 钻	qh
 钻	qhk	999
@@ -4588,7 +4587,6 @@ encoder:
 槎	sua
 栏	sud	999
 样	suh
-俏	sui
 樟	suj
 榈	suk
 校	sur	999
@@ -6154,7 +6152,6 @@ encoder:
 户	yn
 永	yn
 词	yn
-亡	ynb	999
 邙	ynb
 戾	ynd
 户	yne	999
@@ -6269,9 +6266,9 @@ encoder:
 郎	yv
 郎	yvb	999
 朗	yve	999
+𬣳	yve
 良	yvi	999
 诏	yvk
-𬣳	yvy
 认	yw	999
 谁	yw
 夜	yw

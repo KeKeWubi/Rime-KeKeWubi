@@ -21,8 +21,8 @@ encoder:
       formula: "AaBaCaZa"
 ...
 工	a	999
-七	a
-苏	a
+七	a	999
+苏	a	999
 式	aa	999
 戒	aa
 工	aa
@@ -178,7 +178,7 @@ encoder:
 莴	akm
 燕	aku
 功	al	999
-苏	al	300
+苏	al	999
 莲	al
 苗	al
 茵	ald
