@@ -3484,6 +3484,7 @@ encoder:
 炫	oyx
 这	p	999
 家	p
+社	p
 赛	pa	999
 宽	pa	999
 寒	pa	999
@@ -5805,6 +5806,8 @@ encoder:
 伉	wyw
 雠	wyy
 经	x	999
+乡	x
+比	x
 红	xa	999
 练	xa
 绕	xa
