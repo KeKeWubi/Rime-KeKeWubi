@@ -1,11 +1,13 @@
 name: 打包发布包 + SHA-256
 
-
-# 发 release（tag 形如 v1.0.0.11）时：
-#   1. 取 tag 的版本号，去掉开头的 v：v1.0.0.11 -> 1.0.0.11
-#   2. 把包里全部 yaml 的 version 都写成这个号（源文件里的 "1.0" 不动，只改 zip 里那份）
-#   3. 打成顶层目录固定的 Rime-KeKeWubi-main.zip，自检通过后挂到 release 上
-#   4. 附带 SHA-256，供更新脚本校验
+# 发 release（tag 形如 v1.0.2.2）时的顺序：
+#   1. 取 tag 的版本号，去掉开头的 v：v1.0.2.2 -> 1.0.2.2
+#   2. 预检索引：lua/keke_fuzzy_z_XX.idx 的签名必须和三本词库对得上，
+#      对不上就停止发布
+#   3. 把包里全部 yaml 的 version 写成这个号（仓库源文件里的 "1.0" 不动）
+#   4. 版本号改了词库的字节，索引签名必须跟着重签（只改 4 字节），
+#      否则用户端 tools/check_build.py 会报「索引与词库不一致」
+#   5. 打包、自检（包内版本号 + 包内索引签名）、出 SHA-256、挂到 release
 
 on:
   release:
@@ -13,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "要补挂资产的 tag（例如 v1.0.0.9）"
+        description: "要补挂资产的 tag（例如 v1.0.2.2）"
         required: true
         type: string
 
@@ -45,11 +47,64 @@ jobs:
           v="${v#v}"
           v="${v#V}"
           if ! printf '%s' "$v" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$'; then
-            echo "版本号格式不对：tag 是「$TAG」，去掉 v 后是「$v」，应形如 1.0.0.11 或 1.0"
+            echo "版本号格式不对：tag 是「$TAG」，去掉 v 后是「$v」，应形如 1.0.2.2"
             exit 1
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "tag = $TAG  ->  配置里的 version = $v"
+
+      - name: 预检（索引必须和词库对得上，否则不发布）
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, struct, sys
+
+          MASK = 0xFFFFFFFF
+          VERS = ("86", "98", "nc")
+          PARTS = ("common", "system", "rare")
+          ver_pat = re.compile(r'^[ \t]*version:[ \t]*"?([^"\s]*)"?', re.M)
+
+          def digest(h, path):
+              h = (h * 131 + os.path.getsize(path)) & MASK
+              with open(path, "rb") as f:
+                  buf = f.read()
+              body = len(buf) - (len(buf) % 4)
+              for (w,) in struct.iter_unpack("<I", buf[:body]):
+                  h = (h * 131 + w) & MASK
+              if body != len(buf):
+                  tail = buf[body:]
+                  h = (h * 131 + int.from_bytes(tail + b"\0" * (4 - len(tail)), "little")) & MASK
+              return h
+
+          state = {}
+          for v in VERS:
+              idx = "lua/keke_fuzzy_z_%s.idx" % v
+              if not os.path.exists(idx):
+                  sys.exit("缺索引文件 %s，无法预检，停止发布" % idx)
+              head = open(idx, "rb").read(24)
+              if head[:4] != b"KKEZ":
+                  sys.exit("%s 头部不是 KKEZ，文件已损坏，停止发布" % idx)
+              n, sig = struct.unpack("<II", head[8:16])
+              h, files = 0, []
+              for t in PARTS:
+                  p = "keke_wubi_dict/keke_wubi_%s_%s.dict.yaml" % (v, t)
+                  if not os.path.exists(p):
+                      sys.exit("缺词库 %s，无法预检，停止发布" % p)
+                  with open(p, encoding="utf-8", newline="") as f:
+                      m = ver_pat.search(f.read(400))
+                  files.append([p, os.path.getsize(p), m.group(1) if m else None])
+                  h = digest(h, p)
+              calc = (h ^ n) & MASK
+              if calc != sig:
+                  print("[FAIL] %s 与词库对不上：索引里 sig=%08x，按词库算是 %08x" % (idx, sig, calc))
+                  print("       说明词库改过、索引没重建。先在本地重建再发版：")
+                  print("       python tools/gen_fuzzy_idx.py <Rime目录> %s <Rime目录>/lua/keke_fuzzy_z_%s.idx" % (v, v))
+                  sys.exit(1)
+              print("[ OK ] %s：%d 条，sig=%08x" % (idx, n, sig))
+              state[v] = {"n": n, "sig": sig, "files": files}
+          with open("/tmp/fuzzy_pre.json", "w") as f:
+              json.dump(state, f)
+          PY
 
       - name: 把版本号写进全部 yaml 的 version 字段
         env:
@@ -121,6 +176,60 @@ jobs:
           print("合计 %d 个文件、%d 处 version 写成 %s" % (len(rows), total, new))
           PY
 
+      - name: 重签万能Z索引（版本号改了词库字节，签名要跟着改）
+        env:
+          NEW_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, struct, sys
+
+          MASK = 0xFFFFFFFF
+          new = os.environ["NEW_VERSION"].strip()
+          state = json.load(open("/tmp/fuzzy_pre.json"))
+          if not state:
+              sys.exit("预检结果为空，停止")
+
+          def digest(h, path):
+              h = (h * 131 + os.path.getsize(path)) & MASK
+              with open(path, "rb") as f:
+                  buf = f.read()
+              body = len(buf) - (len(buf) % 4)
+              for (w,) in struct.iter_unpack("<I", buf[:body]):
+                  h = (h * 131 + w) & MASK
+              if body != len(buf):
+                  tail = buf[body:]
+                  h = (h * 131 + int.from_bytes(tail + b"\0" * (4 - len(tail)), "little")) & MASK
+              return h
+
+          for v, info in sorted(state.items()):
+              # 词库只允许因为 version 值变长/变短而变化，否则说明改动超出预期
+              for p, old_size, old_ver in info["files"]:
+                  cur = os.path.getsize(p)
+                  want = old_size + (len(new) - len(old_ver) if old_ver is not None else 0)
+                  if cur != want:
+                      sys.exit("%s 现在是 %d 字节，按「只改版本号」应为 %d 字节，停止发布"
+                               % (p, cur, want))
+              h = 0
+              for p, _, _ in info["files"]:
+                  h = digest(h, p)
+              sig = (h ^ info["n"]) & MASK
+              if sig == info["sig"]:
+                  print("%s：签名没变（%08x），不需要改" % (v, sig))
+                  continue
+              idx = "lua/keke_fuzzy_z_%s.idx" % v
+              before = open(idx, "rb").read()
+              n = struct.unpack("<I", before[8:12])[0]
+              if n != info["n"]:
+                  sys.exit("%s 条目数从 %d 变成了 %d，索引不是同一份，停止发布" % (idx, info["n"], n))
+              after = before[:12] + struct.pack("<I", sig) + before[16:]
+              if len(after) != len(before) or after[16:] != before[16:]:
+                  sys.exit("%s 只在第 13-16 字节写签名，其余不该变，停止发布" % idx)
+              with open(idx, "wb") as f:
+                  f.write(after)
+              print("%s：sig %08x -> %08x（%d 条，文件长度不变）" % (idx, info["sig"], sig, n))
+          PY
+
       - name: 打成顶层目录固定的 zip
         run: |
           set -euo pipefail
@@ -147,7 +256,10 @@ jobs:
             keke_wubi_dict/keke_wubi_86_common.dict.yaml \
             keke_wubi_dict/keke_wubi_86_system.dict.yaml \
             keke_wubi_dict/keke_wubi_86_user.dict.yaml \
-            lua/keke_wubi_shift_modes.lua
+            lua/keke_wubi_shift_modes.lua \
+            lua/keke_fuzzy_z_86.idx \
+            lua/keke_fuzzy_z_98.idx \
+            lua/keke_fuzzy_z_nc.idx
           do
             grep -qx "Rime-KeKeWubi-main/$f" /tmp/names.txt || { echo "缺少必需文件：$f"; exit 1; }
           done
@@ -157,7 +269,7 @@ jobs:
           echo "顶层目录：$(head -1 /tmp/names.txt)"
           echo "文件数：$(wc -l < /tmp/names.txt)"
 
-      - name: 自检（包内 version 全部等于本次版本号）
+      - name: 自检（包内版本号 + 包内索引签名）
         env:
           NEW_VERSION: ${{ steps.ver.outputs.version }}
         run: |
@@ -166,11 +278,24 @@ jobs:
           unzip -q "dist/$ASSET" -d /tmp/zipcheck
           cd /tmp/zipcheck/Rime-KeKeWubi-main
           python3 - <<'PY'
-          import os, re, sys
+          import os, re, struct, sys
 
+          MASK = 0xFFFFFFFF
           new = os.environ["NEW_VERSION"].strip()
           want = 'version: "' + new + '"'
           line_pat = re.compile(r'^([ \t]*)version:[^\r\n]*', re.M)
+
+          def digest(h, path):
+              h = (h * 131 + os.path.getsize(path)) & MASK
+              with open(path, "rb") as f:
+                  buf = f.read()
+              body = len(buf) - (len(buf) % 4)
+              for (w,) in struct.iter_unpack("<I", buf[:body]):
+                  h = (h * 131 + w) & MASK
+              if body != len(buf):
+                  tail = buf[body:]
+                  h = (h * 131 + int.from_bytes(tail + b"\0" * (4 - len(tail)), "little")) & MASK
+              return h
 
           total, bad = 0, []
           for dirpath, dirnames, filenames in os.walk("."):
@@ -194,6 +319,17 @@ jobs:
           if total == 0:
               sys.exit("包里一处 version 都没找到")
           print("包内 %d 处 version 全部为 %s" % (total, new))
+
+          for v in ("86", "98", "nc"):
+              idx = "lua/keke_fuzzy_z_%s.idx" % v
+              head = open(idx, "rb").read(24)
+              n, sig = struct.unpack("<II", head[8:16])
+              h = 0
+              for t in ("common", "system", "rare"):
+                  h = digest(h, "keke_wubi_dict/keke_wubi_%s_%s.dict.yaml" % (v, t))
+              if ((h ^ n) & MASK) != sig:
+                  sys.exit("包内 %s 与词库对不上（sig=%08x），拒绝发布" % (idx, sig))
+              print("包内 %s 与词库一致（%d 条）" % (idx, n))
           PY
 
       - name: 生成 SHA-256
