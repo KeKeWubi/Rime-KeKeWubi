@@ -67,7 +67,8 @@ keke_wubi_pinyin:
 speller:
   alphabet: "abcdefghijklmnopqrstuvwxyz"
   initials: "abcdefghijklmnopqrstuvwxyz"
-  auto_select: false            #唯一时上屏，如果喜欢打词，慎改此项
+  auto_select: false              #四码唯一时上屏
+  auto_select_pattern: "^[a-y]{4}$"     #只认 a–y 的整4码；z 开头的临时拼音/万能z不参与
   min_code_length_for_completion: 3      #此处设置第几码开始在候选框里提示后续编码，手机上建议为 1
 
 switches:
