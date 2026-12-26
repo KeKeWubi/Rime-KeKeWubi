@@ -1,4 +1,12 @@
 name: 打包发布包 + SHA-256
+
+
+# 发 release（tag 形如 v1.0.0.11）时：
+#   1. 取 tag 的版本号，去掉开头的 v：v1.0.0.11 -> 1.0.0.11
+#   2. 把包里全部 yaml 的 version 都写成这个号（源文件里的 "1.0" 不动，只改 zip 里那份）
+#   3. 打成顶层目录固定的 Rime-KeKeWubi-main.zip，自检通过后挂到 release 上
+#   4. 附带 SHA-256，供更新脚本校验
+
 on:
   release:
     types: [published]
@@ -28,6 +36,90 @@ jobs:
         with:
           ref: ${{ env.TAG }}
           fetch-depth: 1
+
+      - name: 从 tag 取版本号（去掉 v）
+        id: ver
+        run: |
+          set -euo pipefail
+          v="$TAG"
+          v="${v#v}"
+          v="${v#V}"
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$'; then
+            echo "版本号格式不对：tag 是「$TAG」，去掉 v 后是「$v」，应形如 1.0.0.11 或 1.0"
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag = $TAG  ->  配置里的 version = $v"
+
+      - name: 把版本号写进全部 yaml 的 version 字段
+        env:
+          NEW_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys
+
+          new = os.environ["NEW_VERSION"].strip()
+          if not new:
+              sys.exit("版本号为空，停止")
+          want = 'version: "' + new + '"'
+          line_pat = re.compile(r'^([ \t]*)version:[^\r\n]*', re.M)
+          val_pat = re.compile(r'version:\s*"?([^"\s]+)"?')
+
+          files = []
+          for dirpath, dirnames, filenames in os.walk("."):
+              dirnames[:] = sorted(d for d in dirnames
+                                   if d not in {".git", ".github", "build", "dist"})
+              for fn in sorted(filenames):
+                  if fn.endswith(".schema.yaml") or fn.endswith(".dict.yaml"):
+                      files.append(os.path.join(dirpath, fn))
+          files.sort()
+          if not files:
+              sys.exit("没找到 *.schema.yaml / *.dict.yaml，工作目录不对？")
+
+          rows, nofield = [], []
+          for p in files:
+              with open(p, encoding="utf-8", newline="") as f:
+                  s = f.read()
+              olds = []
+              for m in line_pat.finditer(s):
+                  v = val_pat.search(m.group(0))
+                  olds.append(v.group(1) if v else "?")
+              s2, n = line_pat.subn(lambda m: m.group(1) + want, s)
+              if n == 0:
+                  nofield.append(p)
+                  continue
+              if s2 != s:
+                  with open(p, "w", encoding="utf-8", newline="") as f:
+                      f.write(s2)
+              rows.append((p, n, "/".join(sorted(set(olds)))))
+
+          total, bad = 0, []
+          for p, n, _ in rows:
+              with open(p, encoding="utf-8", newline="") as f:
+                  for i, line in enumerate(f, 1):
+                      line = line.rstrip("\r\n")
+                      m = line_pat.match(line)
+                      if not m:
+                          continue
+                      total += 1
+                      if line != m.group(1) + want:
+                          bad.append("%s:%d  %s" % (p, i, line))
+          if bad:
+              print("这些行没写成 " + new + "：")
+              print("\n".join(bad))
+              sys.exit(1)
+          if total == 0:
+              sys.exit("一处 version 都没改到，停止")
+
+          w = max(len(p) for p, _, _ in rows)
+          print("version 统一写成 " + new)
+          for p, n, olds in rows:
+              print("  %-*s  %d 处  (原 %s)" % (w, p, n, olds))
+          for p in nofield:
+              print("  没有 version 字段，跳过：" + p)
+          print("合计 %d 个文件、%d 处 version 写成 %s" % (len(rows), total, new))
+          PY
 
       - name: 打成顶层目录固定的 zip
         run: |
@@ -64,6 +156,45 @@ jobs:
           fi
           echo "顶层目录：$(head -1 /tmp/names.txt)"
           echo "文件数：$(wc -l < /tmp/names.txt)"
+
+      - name: 自检（包内 version 全部等于本次版本号）
+        env:
+          NEW_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/zipcheck && mkdir -p /tmp/zipcheck
+          unzip -q "dist/$ASSET" -d /tmp/zipcheck
+          cd /tmp/zipcheck/Rime-KeKeWubi-main
+          python3 - <<'PY'
+          import os, re, sys
+
+          new = os.environ["NEW_VERSION"].strip()
+          want = 'version: "' + new + '"'
+          line_pat = re.compile(r'^([ \t]*)version:[^\r\n]*', re.M)
+
+          total, bad = 0, []
+          for dirpath, dirnames, filenames in os.walk("."):
+              for fn in sorted(filenames):
+                  if not (fn.endswith(".schema.yaml") or fn.endswith(".dict.yaml")):
+                      continue
+                  p = os.path.join(dirpath, fn)
+                  with open(p, encoding="utf-8", newline="") as f:
+                      for i, line in enumerate(f, 1):
+                          line = line.rstrip("\r\n")
+                          m = line_pat.match(line)
+                          if not m:
+                              continue
+                          total += 1
+                          if line != m.group(1) + want:
+                              bad.append("%s:%d  %s" % (p, i, line))
+          if bad:
+              print("包里还有 version 不是 " + new + "：")
+              print("\n".join(bad))
+              sys.exit(1)
+          if total == 0:
+              sys.exit("包里一处 version 都没找到")
+          print("包内 %d 处 version 全部为 %s" % (total, new))
+          PY
 
       - name: 生成 SHA-256
         run: |
