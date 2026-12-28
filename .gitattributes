@@ -1,0 +1,3 @@
+*.dict.yaml -text
+*.yaml -text
+*.idx binary
