@@ -1,3 +1,19 @@
-*.dict.yaml -text
-*.yaml -text
+# 文本：入库统一 LF，检出也统一 LF（不受 Windows 上 core.autocrlf 影响）
+* text=auto eol=lf
+*.dict.yaml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.lua text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+
+# 批处理：检出必须是 CRLF
+*.bat text eol=crlf
+
+# 索引与图片：二进制，绝不转换（idx 被转一次就废）
 *.idx binary
+*.ico binary
+*.png binary
+*.zip binary
